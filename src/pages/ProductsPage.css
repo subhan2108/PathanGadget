@@ -142,16 +142,21 @@
     user-select: none;
 }
 
-.plp-cat-arrow:hover {
-    background: var(--cta, #B88424);
-    color: #FFFFFF;
-    border-color: var(--cta, #B88424);
-    box-shadow: 0 4px 14px rgba(184, 132, 36, 0.35);
-    transform: translateY(-50%) scale(1.08);
+@media (hover: hover) {
+    .plp-cat-arrow:hover {
+        background: var(--cta, #B88424);
+        color: #FFFFFF;
+        border-color: var(--cta, #B88424);
+        box-shadow: 0 4px 14px rgba(184, 132, 36, 0.35);
+        transform: translateY(-50%) scale(1.08);
+    }
 }
 
 .plp-cat-arrow:active {
-    transform: translateY(-50%) scale(0.95);
+    background: var(--cta, #B88424);
+    color: #FFFFFF;
+    border-color: var(--cta, #B88424);
+    transform: translateY(-50%) scale(0.92);
 }
 
 .plp-cat-arrow--left {
@@ -1256,17 +1261,17 @@
     }
 
     .plp-cat-arrow {
-        width: 28px;
-        height: 28px;
-        font-size: 0.75rem;
+        width: 30px;
+        height: 30px;
+        font-size: 0.8rem;
     }
 
     .plp-cat-arrow--left {
-        left: 4px;
+        left: 6px;
     }
 
     .plp-cat-arrow--right {
-        right: 4px;
+        right: 6px;
     }
 }
 
@@ -1784,7 +1789,7 @@
         display: none !important;
     }
 
-    /* 1. Top Search Bar: Placed at the very top on mobile, not sticky, narrower, centered */
+    /* 1. Top Search Bar: Placed at the very top on mobile, full width with clean padding */
     .plp-toolbar {
         order: 1 !important;
         position: static !important;
@@ -1792,20 +1797,24 @@
         box-shadow: none !important;
         border-bottom: none !important;
         background: transparent !important;
-        padding: 10px 12px 6px 12px !important;
+        padding: 10px 16px 6px 16px !important;
+        width: 100% !important;
     }
 
     .plp-toolbar__inner {
-        justify-content: center !important;
         width: 100% !important;
+        max-width: 100% !important;
         padding: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
     }
 
     .plp-search-wrap {
-        width: 86% !important;
-        max-width: 330px !important;
-        margin: 0 auto !important;
-        flex: none !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        flex: 1 1 auto !important;
         border-radius: 9999px !important;
         box-shadow: 0 1px 5px rgba(0, 0, 0, 0.07) !important;
         border: 1.5px solid #E5E7EB !important;
@@ -1824,6 +1833,52 @@
         border-top: none !important;
         padding: 0 !important;
         width: 100% !important;
+        max-width: 100% !important;
+        overflow: hidden !important;
+    }
+
+    .plp-category-nav .container {
+        padding: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+    }
+
+    .plp-category-tabs-wrapper {
+        margin: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        position: relative !important;
+    }
+
+    .plp-category-tabs {
+        padding: 0 44px !important;
+        width: 100% !important;
+        scrollbar-width: none !important;
+    }
+
+    .plp-category-tabs::-webkit-scrollbar {
+        display: none !important;
+    }
+
+    .plp-cat-arrow {
+        width: 30px !important;
+        height: 30px !important;
+        font-size: 0.8rem !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16) !important;
+        background: rgba(255, 255, 255, 0.96) !important;
+        border: 1.2px solid #D1D5DB !important;
+        color: #1F2937 !important;
+        z-index: 20 !important;
+    }
+
+    .plp-cat-arrow--left {
+        left: 6px !important;
+    }
+
+    .plp-cat-arrow--right {
+        right: 6px !important;
     }
 
     /* 3. Active filter chips (if any) */

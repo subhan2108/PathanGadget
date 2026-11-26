@@ -837,9 +837,9 @@
 /* ── Responsive ─────────────────────────────────────────── */
 @media (max-width: 900px) {
 
-    /* Navbar is locked sticky at the top on mobile for all pages EXCEPT Home page */
+    /* Navbar is locked fixed at the top on mobile for all pages EXCEPT Home page */
     .navbar:not(.navbar--home) {
-        position: sticky !important;
+        position: fixed !important;
         top: 0 !important;
         left: 0 !important;
         right: 0 !important;
@@ -848,9 +848,7 @@
         background: #FFFFFF !important;
         border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
         box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04) !important;
-        will-change: transform !important;
         transition: none !important;
-        /* Zero transition delay/jitter on scroll */
     }
 
     /* Home page hero: Navbar is fixed and transparent on mobile so hero attaches directly to the top like desktop */
@@ -911,9 +909,10 @@
         box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04) !important;
     }
 
-    .navbar+main,
-    .navbar:not(.navbar--home)+main,
-    .navbar.navbar--products+main,
+    .navbar:not(.navbar--home)+main {
+        padding-top: 72px !important;
+    }
+
     .navbar.navbar--home+main {
         padding-top: 0 !important;
     }
@@ -982,7 +981,7 @@
 
 @media (max-width: 768px) {
     .navbar:not(.navbar--home)+main {
-        padding-top: 0 !important;
+        padding-top: 60px !important;
     }
 
     .navbar__inner {
