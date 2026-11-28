@@ -365,6 +365,96 @@ export async function adminUpdateOrderShipping(orderId, shippingCharge) {
     }
 }
 
+export async function adminCancelOrder(orderId, reason = 'Order cancelled / rejected by admin') {
+    try {
+        await sql`UPDATE orders SET status = 'cancelled' WHERE id = ${orderId}`;
+        await sql`UPDATE order_tracking SET is_current = false WHERE order_id = ${orderId}`;
+        await sql`
+            INSERT INTO order_tracking (order_id, label, description, status, is_current, timestamp)
+            VALUES (${orderId}, 'Order Cancelled', ${reason}, 'cancelled', true, NOW())
+        `;
+        return { success: true };
+    } catch (err) {
+        console.error('Error cancelling order:', err);
+        throw err;
+    }
+}
+
+export async function adminDeleteOrder(orderId) {
+    try {
+        await sql`DELETE FROM order_tracking WHERE order_id = ${orderId}`;
+        await sql`DELETE FROM order_items WHERE order_id = ${orderId}`;
+        await sql`DELETE FROM orders WHERE id = ${orderId}`;
+        return { success: true };
+    } catch (err) {
+        console.error('Error deleting order:', err);
+        throw err;
+    }
+}
+
+export async function adminUpdateFullOrder(orderId, data) {
+    try {
+        const subtotal = Math.max(0, Number(data.subtotal) || 0);
+        const deliveryFee = Math.max(0, Number(data.delivery_fee) || 0);
+        const total = Math.max(0, Number(data.total) || (subtotal + deliveryFee));
+
+        // Read existing shipping_address to merge cleanly
+        const [existing] = await sql`SELECT shipping_address FROM orders WHERE id = ${orderId}`;
+        let shipObj = {};
+        if (existing?.shipping_address) {
+            try {
+                shipObj = typeof existing.shipping_address === 'string' ? JSON.parse(existing.shipping_address) : (existing.shipping_address || {});
+            } catch { }
+        }
+
+        if (data.customer_shop_name !== undefined) shipObj.shopName = data.customer_shop_name;
+        if (data.contact_person !== undefined) shipObj.firstName = data.contact_person;
+        if (data.customer_phone !== undefined) shipObj.phone = data.customer_phone;
+        if (data.customer_address !== undefined) shipObj.address = data.customer_address;
+        if (data.customer_city !== undefined) shipObj.city = data.customer_city;
+        if (data.customer_state !== undefined) shipObj.state = data.customer_state;
+        if (data.customer_pincode !== undefined) shipObj.pincode = data.customer_pincode;
+
+        await sql`
+            UPDATE orders SET
+                customer_shop_name = COALESCE(${data.customer_shop_name ?? null}, customer_shop_name),
+                customer_phone = COALESCE(${data.customer_phone ?? null}, customer_phone),
+                customer_address = COALESCE(${data.customer_address ?? null}, customer_address),
+                customer_city = COALESCE(${data.customer_city ?? null}, customer_city),
+                customer_state = COALESCE(${data.customer_state ?? null}, customer_state),
+                customer_pincode = COALESCE(${data.customer_pincode ?? null}, customer_pincode),
+                courier_name = COALESCE(${data.courier_name ?? null}, courier_name),
+                tracking_number = COALESCE(${data.tracking_number ?? null}, tracking_number),
+                subtotal = ${subtotal},
+                delivery_fee = ${deliveryFee},
+                total = ${total},
+                shipping_address = ${JSON.stringify(shipObj)}
+            WHERE id = ${orderId}
+        `;
+
+        // If items are provided, update order_items
+        if (Array.isArray(data.order_items)) {
+            await sql`DELETE FROM order_items WHERE order_id = ${orderId}`;
+            for (const item of data.order_items) {
+                const itemQty = Math.max(1, Number(item.quantity) || 1);
+                const itemPrice = Math.max(0, Number(item.price) || 0);
+                const itemName = (item.name || item.title || item.product_name || 'Item').trim();
+                const itemSku = (item.sku || '').trim() || null;
+                const itemImg = item.image_url || item.image || null;
+                await sql`
+                    INSERT INTO order_items (order_id, product_id, name, price, quantity, sku, image_url)
+                    VALUES (${orderId}, ${item.product_id || null}, ${itemName}, ${itemPrice}, ${itemQty}, ${itemSku}, ${itemImg})
+                `;
+            }
+        }
+
+        return { success: true, subtotal, delivery_fee: deliveryFee, total };
+    } catch (err) {
+        console.error('Error updating full order:', err);
+        throw err;
+    }
+}
+
 export async function adminGetOrderDetails(id) {
     try {
         const [order] = await sql`SELECT * FROM orders WHERE id = ${id}`;

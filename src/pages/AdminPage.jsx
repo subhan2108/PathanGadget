@@ -20,6 +20,9 @@ import {
     adminDispatchOrder,
     adminMarkDelivered,
     adminUpdateOrderShipping,
+    adminCancelOrder,
+    adminDeleteOrder,
+    adminUpdateFullOrder,
     adminGetHomepageSettings,
     adminSaveHeroSlides,
     adminSaveCategoryOrder,
@@ -100,6 +103,8 @@ export default function AdminPage() {
     const [billOrder, setBillOrder] = useState(null)
     const [billShippingCharge, setBillShippingCharge] = useState(0)
     const [savingShipping, setSavingShipping] = useState(false)
+    const [editPortalOrder, setEditPortalOrder] = useState(null)
+    const [savingEditPortal, setSavingEditPortal] = useState(false)
     const [taxInvoiceData, setTaxInvoiceData] = useState(null)
 
     // Image Upload States
@@ -937,18 +942,151 @@ export default function AdminPage() {
         }
     }
 
+    const handleCancelOrder = async (order) => {
+        if (!order) return;
+        const confirmCancel = window.confirm(`Are you sure you want to REJECT / CANCEL Order #${order.order_number}?`);
+        if (!confirmCancel) return;
+        const reason = window.prompt('Enter reason for cancellation / rejection (optional):', 'Order cancelled / rejected by admin') || 'Order cancelled / rejected by admin';
+
+        try {
+            await adminCancelOrder(order.id, reason);
+            setOrders(prev => prev.map(o => o.id === order.id ? { ...o, status: 'cancelled' } : o));
+            if (selectedOrder && selectedOrder.id === order.id) {
+                setSelectedOrder(prev => ({ ...prev, status: 'cancelled' }));
+            }
+            if (billOrder && billOrder.id === order.id) {
+                setBillOrder(prev => ({ ...prev, status: 'cancelled' }));
+            }
+            if (printLabelOrder && printLabelOrder.id === order.id) {
+                setPrintLabelOrder(prev => ({ ...prev, status: 'cancelled' }));
+            }
+            if (editPortalOrder && editPortalOrder.id === order.id) {
+                setEditPortalOrder(prev => ({ ...prev, status: 'cancelled' }));
+            }
+            alert(`❌ Order #${order.order_number} has been rejected / cancelled.`);
+        } catch (err) {
+            alert('Failed to cancel order: ' + err.message);
+        }
+    };
+
+    const handleDeleteOrder = async (order) => {
+        if (!order) return;
+        const confirmDel = window.confirm(`⚠️ PERMANENT DELETION: Are you sure you want to permanently delete Order #${order.order_number}?\n\nThis will completely delete the order, all its items, and tracking history from the database.\nThis action CANNOT be undone!`);
+        if (!confirmDel) return;
+
+        try {
+            await adminDeleteOrder(order.id);
+            setOrders(prev => prev.filter(o => o.id !== order.id));
+            if (selectedOrder && selectedOrder.id === order.id) {
+                setSelectedOrder(null);
+                setShowOrderModal(false);
+            }
+            if (billOrder && billOrder.id === order.id) {
+                setBillOrder(null);
+            }
+            if (printLabelOrder && printLabelOrder.id === order.id) {
+                setPrintLabelOrder(null);
+            }
+            if (editPortalOrder && editPortalOrder.id === order.id) {
+                setEditPortalOrder(null);
+            }
+            alert(`🗑️ Order #${order.order_number} has been permanently deleted.`);
+        } catch (err) {
+            alert('Failed to delete order: ' + err.message);
+        }
+    };
+
     const openPrintLabelModal = async (order) => {
+        let full = order;
         try {
             if (!order.order_items || order.order_items.length === 0) {
-                const full = await adminGetOrderDetails(order.id)
-                setPrintLabelOrder(full || order)
-            } else {
-                setPrintLabelOrder(order)
+                full = await adminGetOrderDetails(order.id) || order;
             }
         } catch {
-            setPrintLabelOrder(order)
+            full = order;
         }
-    }
+
+        const ship = typeof full.shipping_address === 'string' ? JSON.parse(full.shipping_address) : (full.shipping_address || {});
+        const recipientName = full.customer_shop_name || ship.shopName || ship.name || `${ship.firstName || ''} ${ship.lastName || ''}`.trim() || 'Customer';
+        const contactPerson = ship.firstName ? `${ship.firstName} ${ship.lastName || ''}`.trim() : '';
+        const phone = full.customer_phone || ship.phone || '';
+        const address = full.customer_address || ship.address || '';
+        const city = full.customer_city || ship.city || '';
+        const state = full.customer_state || ship.state || '';
+        const pincode = full.customer_pincode || ship.pincode || '';
+
+        setPrintLabelOrder({
+            ...full,
+            recipient_name: recipientName,
+            contact_person: contactPerson,
+            phone: phone,
+            address: address,
+            city: city,
+            state: state,
+            pincode: pincode,
+            courier_name: full.courier_name || 'DTDC',
+            tracking_number: full.tracking_number || '',
+            sender_name: 'S.N.T',
+            sender_address: 'Amanpuri B-54, Nangloi, New Delhi - 110041',
+            sender_phone: '+91 81787 68308'
+        });
+    };
+
+    const handleSaveShippingLabel = async () => {
+        if (!printLabelOrder) return;
+        setSavingLabelOrder(true);
+        try {
+            const updatePayload = {
+                customer_shop_name: printLabelOrder.recipient_name,
+                contact_person: printLabelOrder.contact_person,
+                customer_phone: printLabelOrder.phone,
+                customer_address: printLabelOrder.address,
+                customer_city: printLabelOrder.city,
+                customer_state: printLabelOrder.state,
+                customer_pincode: printLabelOrder.pincode,
+                courier_name: printLabelOrder.courier_name,
+                tracking_number: printLabelOrder.tracking_number
+            };
+
+            const res = await adminUpdateFullOrder(printLabelOrder.id, updatePayload);
+            if (res.success) {
+                setOrders(prev => prev.map(o => {
+                    if (o.id === printLabelOrder.id) {
+                        return {
+                            ...o,
+                            customer_shop_name: printLabelOrder.recipient_name,
+                            customer_phone: printLabelOrder.phone,
+                            customer_address: printLabelOrder.address,
+                            customer_city: printLabelOrder.city,
+                            customer_state: printLabelOrder.state,
+                            customer_pincode: printLabelOrder.pincode,
+                            courier_name: printLabelOrder.courier_name,
+                            tracking_number: printLabelOrder.tracking_number
+                        };
+                    }
+                    return o;
+                }));
+                if (selectedOrder && selectedOrder.id === printLabelOrder.id) {
+                    setSelectedOrder(prev => ({
+                        ...prev,
+                        customer_shop_name: printLabelOrder.recipient_name,
+                        customer_phone: printLabelOrder.phone,
+                        customer_address: printLabelOrder.address,
+                        customer_city: printLabelOrder.city,
+                        customer_state: printLabelOrder.state,
+                        customer_pincode: printLabelOrder.pincode,
+                        courier_name: printLabelOrder.courier_name,
+                        tracking_number: printLabelOrder.tracking_number
+                    }));
+                }
+                alert(`✅ Shipping label details saved for Order #${printLabelOrder.order_number}!`);
+            }
+        } catch (err) {
+            alert('Failed to save shipping label details: ' + err.message);
+        } finally {
+            setSavingLabelOrder(false);
+        }
+    };
 
     const handlePrintShippingLabel = () => {
         const labelElem = document.getElementById('printable-shipping-label');
@@ -956,6 +1094,31 @@ export default function AdminPage() {
             window.print();
             return;
         }
+
+        const clone = labelElem.cloneNode(true);
+        const origInputs = labelElem.querySelectorAll('input, textarea, select');
+        const cloneInputs = clone.querySelectorAll('input, textarea, select');
+        origInputs.forEach((orig, idx) => {
+            const val = orig.value || '';
+            const cloneEl = cloneInputs[idx];
+            if (!cloneEl) return;
+
+            const isTextarea = orig.tagName.toLowerCase() === 'textarea';
+            const rep = document.createElement(isTextarea ? 'div' : 'span');
+            rep.textContent = val;
+            rep.style.fontFamily = orig.style.fontFamily || 'inherit';
+            rep.style.fontSize = orig.style.fontSize || 'inherit';
+            rep.style.fontWeight = orig.style.fontWeight || 'inherit';
+            rep.style.color = '#000000';
+            rep.style.textAlign = orig.style.textAlign || 'left';
+            if (isTextarea) {
+                rep.style.whiteSpace = 'pre-wrap';
+                rep.style.lineHeight = '1.35';
+            }
+            cloneEl.parentNode.replaceChild(rep, cloneEl);
+        });
+
+        clone.querySelectorAll('.no-print').forEach(el => el.remove());
 
         // Print via an isolated hidden iframe so ONLY the label document is sent to the printer (strictly 1 page)
         const iframe = document.createElement('iframe');
@@ -999,10 +1162,13 @@ export default function AdminPage() {
                         page-break-inside: avoid !important;
                         break-inside: avoid !important;
                     }
+                    .no-print {
+                        display: none !important;
+                    }
                 </style>
             </head>
             <body>
-                ${labelElem.outerHTML}
+                ${clone.outerHTML}
             </body>
             </html>
         `);
@@ -1023,7 +1189,7 @@ export default function AdminPage() {
                 }, 1000);
             }
         }, 200);
-    }
+    };
 
     const openDispatchModal = (order) => {
         setDispatchModalOrder(order)
@@ -1108,7 +1274,7 @@ export default function AdminPage() {
 
     const calculateTaxInvoiceTotals = (data) => {
         if (!data) return { itemsWithTax: [], hsnGroups: [], totalQty: 0, totalTaxable: 0, totalCgst: 0, totalSgst: 0, shippingCharge: 0, grandTotal: 0 };
-        
+
         let totalQty = 0;
         let totalTaxable = 0;
         let totalCgst = 0;
@@ -1176,21 +1342,200 @@ export default function AdminPage() {
         };
     };
 
-    const openBillModal = async (order) => {
+    const openEditPortal = async (order) => {
+        let full = order;
         try {
             if (!order.order_items || order.order_items.length === 0) {
-                const full = await adminGetOrderDetails(order.id)
-                setBillOrder(full || order)
-                setBillShippingCharge(Number((full || order).delivery_fee || 0))
-            } else {
-                setBillOrder(order)
-                setBillShippingCharge(Number(order.delivery_fee || 0))
+                full = await adminGetOrderDetails(order.id) || order;
             }
         } catch {
-            setBillOrder(order)
-            setBillShippingCharge(Number(order.delivery_fee || 0))
+            full = order;
         }
-    }
+
+        const ship = typeof full.shipping_address === 'string' ? JSON.parse(full.shipping_address) : (full.shipping_address || {});
+        const recipientName = full.customer_shop_name || ship.shopName || ship.name || `${ship.firstName || ''} ${ship.lastName || ''}`.trim() || 'Valued Customer';
+        const contactPerson = ship.firstName ? `${ship.firstName} ${ship.lastName || ''}`.trim() : '';
+        const phone = full.customer_phone || ship.phone || '';
+        const address = full.customer_address || ship.address || '';
+        const city = full.customer_city || ship.city || '';
+        const state = full.customer_state || ship.state || '';
+        const pincode = full.customer_pincode || ship.pincode || '';
+
+        const rawItems = full.order_items || [];
+        const items = rawItems.length > 0 ? rawItems.map((item, idx) => ({
+            id: item.id || `item-${Date.now()}-${idx}`,
+            product_id: item.product_id || null,
+            name: item.name || item.title || item.product_name || 'Automotive Key Blank',
+            sku: item.sku || '',
+            quantity: Math.max(1, Number(item.quantity || 1)),
+            price: Math.max(0, Number(item.price || 0))
+        })) : [
+            { id: `item-${Date.now()}-0`, product_id: null, name: 'Automotive Key Blank', sku: '', quantity: 1, price: Math.max(0, Number(full.subtotal || full.total || 0)) }
+        ];
+
+        setEditPortalOrder({
+            ...full,
+            customer_shop_name: recipientName,
+            contact_person: contactPerson,
+            customer_phone: phone,
+            customer_address: address,
+            customer_city: city,
+            customer_state: state,
+            customer_pincode: pincode,
+            courier_name: full.courier_name || 'DTDC',
+            tracking_number: full.tracking_number || '',
+            order_items: items,
+            delivery_fee: Number(full.delivery_fee || 0),
+            sender_name: 'S.N.T',
+            sender_address: 'Amanpuri B-54, Nangloi, New Delhi - 110041',
+            sender_phone: '+91 81787 68308'
+        });
+    };
+
+    const handlePortalItemChange = (idx, field, value) => {
+        if (!editPortalOrder || !editPortalOrder.order_items) return;
+        const newItems = [...editPortalOrder.order_items];
+        if (field === 'quantity') {
+            newItems[idx] = { ...newItems[idx], quantity: Math.max(1, Number(value) || 1) };
+        } else if (field === 'price') {
+            newItems[idx] = { ...newItems[idx], price: Math.max(0, Number(value) || 0) };
+        } else {
+            newItems[idx] = { ...newItems[idx], [field]: value };
+        }
+        setEditPortalOrder({ ...editPortalOrder, order_items: newItems });
+    };
+
+    const handleAddPortalItem = () => {
+        if (!editPortalOrder) return;
+        const newItems = [...(editPortalOrder.order_items || [])];
+        newItems.push({
+            id: `item-${Date.now()}-${newItems.length}`,
+            product_id: null,
+            name: '',
+            sku: '',
+            quantity: 1,
+            price: 0
+        });
+        setEditPortalOrder({ ...editPortalOrder, order_items: newItems });
+    };
+
+    const handleRemovePortalItem = (idx) => {
+        if (!editPortalOrder || !editPortalOrder.order_items) return;
+        if (editPortalOrder.order_items.length <= 1) {
+            alert('An order must have at least one product line.');
+            return;
+        }
+        const newItems = editPortalOrder.order_items.filter((_, i) => i !== idx);
+        setEditPortalOrder({ ...editPortalOrder, order_items: newItems });
+    };
+
+    const handleSaveEditPortal = async (opts = {}) => {
+        if (!editPortalOrder) return;
+        setSavingEditPortal(true);
+        try {
+            const items = editPortalOrder.order_items || [];
+            const itemsSubtotal = items.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)), 0);
+            const fee = Math.max(0, Number(editPortalOrder.delivery_fee) || 0);
+            const grandTotal = itemsSubtotal + fee;
+
+            const updatePayload = {
+                customer_shop_name: editPortalOrder.customer_shop_name,
+                contact_person: editPortalOrder.contact_person,
+                customer_phone: editPortalOrder.customer_phone,
+                customer_address: editPortalOrder.customer_address,
+                customer_city: editPortalOrder.customer_city,
+                customer_state: editPortalOrder.customer_state,
+                customer_pincode: editPortalOrder.customer_pincode,
+                courier_name: editPortalOrder.courier_name,
+                tracking_number: editPortalOrder.tracking_number,
+                delivery_fee: fee,
+                subtotal: itemsSubtotal,
+                total: grandTotal,
+                order_items: items
+            };
+
+            const res = await adminUpdateFullOrder(editPortalOrder.id, updatePayload);
+            if (res.success) {
+                const updatedOrderData = {
+                    ...editPortalOrder,
+                    ...updatePayload
+                };
+
+                setOrders(prev => prev.map(o => o.id === editPortalOrder.id ? { ...o, ...updatedOrderData } : o));
+                if (selectedOrder && selectedOrder.id === editPortalOrder.id) {
+                    setSelectedOrder(prev => ({ ...prev, ...updatedOrderData }));
+                }
+                setEditPortalOrder(prev => prev ? { ...prev, ...updatedOrderData } : prev);
+
+                if (opts.andPrint === 'challan') {
+                    setEditPortalOrder(null);
+                    openBillModal(updatedOrderData);
+                } else if (opts.andPrint === 'label') {
+                    setEditPortalOrder(null);
+                    openPrintLabelModal(updatedOrderData);
+                } else if (opts.andPrint === 'invoice') {
+                    setEditPortalOrder(null);
+                    openTaxInvoiceModal(updatedOrderData);
+                } else {
+                    alert(`✅ Order #${editPortalOrder.order_number} details & pricing saved successfully!`);
+                }
+            }
+        } catch (err) {
+            alert('Failed to save order details: ' + err.message);
+        } finally {
+            setSavingEditPortal(false);
+        }
+    };
+
+    const openBillModal = async (order) => {
+        let full = order;
+        try {
+            if (!order.order_items || order.order_items.length === 0) {
+                full = await adminGetOrderDetails(order.id) || order;
+            }
+        } catch {
+            full = order;
+        }
+
+        const ship = typeof full.shipping_address === 'string' ? JSON.parse(full.shipping_address) : (full.shipping_address || {});
+        const recipientName = full.customer_shop_name || ship.shopName || ship.name || `${ship.firstName || ''} ${ship.lastName || ''}`.trim() || 'Valued Customer';
+        const contactPerson = ship.firstName ? `${ship.firstName} ${ship.lastName || ''}`.trim() : '';
+        const phone = full.customer_phone || ship.phone || '';
+        const address = full.customer_address || ship.address || '';
+        const city = full.customer_city || ship.city || '';
+        const state = full.customer_state || ship.state || '';
+        const pincode = full.customer_pincode || ship.pincode || '';
+
+        const rawItems = full.order_items || [];
+        const items = rawItems.length > 0 ? rawItems.map((item, idx) => ({
+            id: item.id || `item-${Date.now()}-${idx}`,
+            product_id: item.product_id || null,
+            name: item.name || item.title || item.product_name || 'Automotive Key Blank',
+            sku: item.sku || '',
+            quantity: Math.max(1, Number(item.quantity || 1)),
+            price: Math.max(0, Number(item.price || 0))
+        })) : [
+            { id: `item-${Date.now()}-0`, product_id: null, name: 'Automotive Key Blank', sku: '', quantity: 1, price: Math.max(0, Number(full.subtotal || full.total || 0)) }
+        ];
+
+        setBillOrder({
+            ...full,
+            customer_shop_name: recipientName,
+            contact_person: contactPerson,
+            customer_phone: phone,
+            customer_address: address,
+            customer_city: city,
+            customer_state: state,
+            customer_pincode: pincode,
+            courier_name: full.courier_name || '',
+            tracking_number: full.tracking_number || '',
+            order_items: items,
+            delivery_fee: Number(full.delivery_fee || 0),
+            terms_line1: 'Goods Delivered only Approval basic',
+            terms_line2: '.Goods sent on approval basis only. Please approve or return within 7 days, else it will be treated as a confirmed'
+        });
+        setBillShippingCharge(Number(full.delivery_fee || 0));
+    };
 
     const handleSaveOrderShipping = async (orderId, charge) => {
         setSavingShipping(true)
@@ -1217,6 +1562,31 @@ export default function AdminPage() {
             window.print()
             return
         }
+
+        const clone = billElem.cloneNode(true);
+        const origInputs = billElem.querySelectorAll('input, textarea, select');
+        const cloneInputs = clone.querySelectorAll('input, textarea, select');
+        origInputs.forEach((orig, idx) => {
+            const val = orig.value || '';
+            const cloneEl = cloneInputs[idx];
+            if (!cloneEl) return;
+
+            const isTextarea = orig.tagName.toLowerCase() === 'textarea';
+            const rep = document.createElement(isTextarea ? 'div' : 'span');
+            rep.textContent = val;
+            rep.style.fontFamily = orig.style.fontFamily || 'inherit';
+            rep.style.fontSize = orig.style.fontSize || 'inherit';
+            rep.style.fontWeight = orig.style.fontWeight || 'inherit';
+            rep.style.color = '#000000';
+            rep.style.textAlign = orig.style.textAlign || 'left';
+            if (isTextarea) {
+                rep.style.whiteSpace = 'pre-wrap';
+                rep.style.lineHeight = '1.35';
+            }
+            cloneEl.parentNode.replaceChild(rep, cloneEl);
+        });
+
+        clone.querySelectorAll('.no-print').forEach(el => el.remove());
 
         const iframe = document.createElement('iframe')
         iframe.style.position = 'fixed'
@@ -1273,10 +1643,13 @@ export default function AdminPage() {
                         background-color: #F3F4F6 !important;
                         font-weight: 700;
                     }
+                    .no-print {
+                        display: none !important;
+                    }
                 </style>
             </head>
             <body>
-                ${billElem.outerHTML}
+                ${clone.outerHTML}
             </body>
             </html>
         `)
@@ -3567,6 +3940,15 @@ export default function AdminPage() {
                                                                     <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                                                                         <button
                                                                             type="button"
+                                                                            className="btn btn-sm btn-warning"
+                                                                            onClick={() => openEditPortal(o)}
+                                                                            style={{ padding: '4px 8px', fontSize: '0.8125rem', fontWeight: 700, color: '#1E293B', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                                                            title="Open Billing & Shipping Portal to edit customer address, courier, and prices (Tally style)"
+                                                                        >
+                                                                            <i className="bi bi-pencil-square" /> Edit Portal
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
                                                                             className="btn btn-sm"
                                                                             style={{ background: '#25D366', color: '#FFFFFF', padding: '4px 8px', fontSize: '0.8125rem', borderRadius: '4px' }}
                                                                             onClick={() => handleWhatsAppOrder(o)}
@@ -3608,6 +3990,30 @@ export default function AdminPage() {
                                                                             style={{ padding: '4px 8px', fontSize: '0.8125rem' }}
                                                                         >
                                                                             <i className="bi bi-gear" /> Manage
+                                                                        </button>
+                                                                        {o.status !== 'cancelled' ? (
+                                                                            <button
+                                                                                type="button"
+                                                                                className="btn btn-sm btn-outline-danger"
+                                                                                onClick={() => handleCancelOrder(o)}
+                                                                                style={{ padding: '4px 8px', fontSize: '0.8125rem', fontWeight: 600 }}
+                                                                                title="Reject / Cancel Order"
+                                                                            >
+                                                                                <i className="bi bi-x-circle" /> Reject
+                                                                            </button>
+                                                                        ) : (
+                                                                            <span style={{ fontSize: '0.75rem', color: '#DC2626', fontWeight: 700, padding: '2px 6px', background: '#FEE2E2', borderRadius: '4px' }}>
+                                                                                Cancelled
+                                                                            </span>
+                                                                        )}
+                                                                        <button
+                                                                            type="button"
+                                                                            className="btn btn-sm btn-outline-danger"
+                                                                            onClick={() => handleDeleteOrder(o)}
+                                                                            style={{ padding: '4px 8px', fontSize: '0.8125rem' }}
+                                                                            title="Permanently Delete Order"
+                                                                        >
+                                                                            <i className="bi bi-trash" />
                                                                         </button>
                                                                     </div>
                                                                 </td>
@@ -4166,6 +4572,16 @@ export default function AdminPage() {
 
                                         <button
                                             type="button"
+                                            className="btn btn-sm btn-warning"
+                                            style={{ fontWeight: 700, color: '#1E293B', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                                            onClick={() => openEditPortal(selectedOrder)}
+                                            title="Open Billing & Shipping Portal to edit customer address, courier, and prices (Tally style)"
+                                        >
+                                            <i className="bi bi-pencil-square" /> Edit Bill & Label Portal
+                                        </button>
+
+                                        <button
+                                            type="button"
                                             className="btn btn-sm btn-outline-dark"
                                             style={{ fontWeight: 700 }}
                                             onClick={() => openPrintLabelModal(selectedOrder)}
@@ -4197,8 +4613,34 @@ export default function AdminPage() {
                                             rel="noopener noreferrer"
                                             className="btn btn-sm btn-outline-secondary"
                                         >
-                                            <i className="bi bi-box-arrow-up-right" /> Customer Tracking Page
+                                            <i className="bi bi-box-arrow-up-right" /> Tracking Page
                                         </a>
+
+                                        {selectedOrder.status !== 'cancelled' ? (
+                                            <button
+                                                type="button"
+                                                className="btn btn-sm btn-outline-danger"
+                                                style={{ fontWeight: 700 }}
+                                                onClick={() => handleCancelOrder(selectedOrder)}
+                                                title="Reject / Cancel this order"
+                                            >
+                                                <i className="bi bi-x-circle" /> Reject Order
+                                            </button>
+                                        ) : (
+                                            <span style={{ fontSize: '0.8rem', color: '#DC2626', fontWeight: 800, padding: '4px 8px', background: '#FEE2E2', borderRadius: '4px' }}>
+                                                Order Cancelled
+                                            </span>
+                                        )}
+
+                                        <button
+                                            type="button"
+                                            className="btn btn-sm btn-outline-danger"
+                                            style={{ fontWeight: 700 }}
+                                            onClick={() => handleDeleteOrder(selectedOrder)}
+                                            title="Permanently Delete this order"
+                                        >
+                                            <i className="bi bi-trash" /> Delete Order
+                                        </button>
                                     </div>
 
                                     {/* Handle relation vs jsonb shipping details based on what exists */}
@@ -4411,14 +4853,34 @@ export default function AdminPage() {
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* Pinned Modal Header */}
-                        <div className="admin-modal__head no-print" style={{ flexShrink: 0, padding: '14px 20px', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <h3 style={{ margin: 0, fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <i className="bi bi-printer-fill" style={{ color: '#D97706' }} />
-                                Courier Shipping Label (TO & FROM)
-                            </h3>
-                            <button className="close-btn" onClick={() => setPrintLabelOrder(null)}>
-                                <i className="bi bi-x-lg" />
-                            </button>
+                        <div className="admin-modal__head no-print" style={{ flexShrink: 0, padding: '12px 20px', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div>
+                                <h3 style={{ margin: 0, fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <i className="bi bi-printer-fill" style={{ color: '#D97706' }} />
+                                    Courier Shipping Label (TO & FROM)
+                                </h3>
+                                <div style={{ fontSize: '0.78rem', color: '#6B7280', marginTop: '2px' }}>
+                                    Parcel Shipping Label for Order #{printLabelOrder.order_number}
+                                </div>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-warning"
+                                    onClick={() => {
+                                        const ord = printLabelOrder;
+                                        setPrintLabelOrder(null);
+                                        openEditPortal(ord);
+                                    }}
+                                    style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                                    title="Open Tally-style portal to edit customer address, courier, and prices"
+                                >
+                                    <i className="bi bi-pencil-square" /> Edit in Billing Portal
+                                </button>
+                                <button className="close-btn" onClick={() => setPrintLabelOrder(null)}>
+                                    <i className="bi bi-x-lg" />
+                                </button>
+                            </div>
                         </div>
 
                         {/* Scrollable Modal Body */}
@@ -4439,21 +4901,18 @@ export default function AdminPage() {
                                         <div style={{ fontSize: '1.35rem', fontWeight: 900, letterSpacing: '0.5px' }}>
                                             S.N.T
                                         </div>
-                                        <div style={{ fontSize: '0.75rem', color: '#4B5563', textTransform: 'uppercase', fontWeight: 700 }}>
-
-                                        </div>
                                     </div>
                                     <div style={{ textAlign: 'right' }}>
-                                        <div style={{ background: '#111827', color: '#FFFFFF', padding: '3px 8px', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 800 }}>
+                                        <div style={{ background: '#111827', color: '#FFFFFF', padding: '3px 8px', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase' }}>
                                             {printLabelOrder.courier_name ? printLabelOrder.courier_name.toUpperCase() : 'PREPAID PARCEL'}
                                         </div>
                                         <div style={{ fontSize: '0.8125rem', fontWeight: 700, fontFamily: 'monospace', marginTop: '4px' }}>
-                                            {printLabelOrder.order_number}
+                                            #{printLabelOrder.order_number}
                                         </div>
                                     </div>
                                 </div>
 
-                                {/* Consignment Barcode / Tracking Number if present */}
+                                {/* Consignment Barcode / Tracking Number */}
                                 {printLabelOrder.tracking_number && (
                                     <div style={{ background: '#F3F4F6', padding: '6px 10px', borderRadius: '6px', marginBottom: '12px', border: '1px dashed #9CA3AF', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                         <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase' }}>
@@ -4466,105 +4925,102 @@ export default function AdminPage() {
                                 )}
 
                                 {/* TO SECTION (Large, High Contrast) */}
-                                {(() => {
-                                    const ship = typeof printLabelOrder.shipping_address === 'string' ? JSON.parse(printLabelOrder.shipping_address) : (printLabelOrder.shipping_address || {});
-                                    const recipientName = printLabelOrder.customer_shop_name || ship.shopName || ship.name || `${ship.firstName || ''} ${ship.lastName || ''}`.trim() || 'Customer';
-                                    const contactPerson = ship.firstName ? `${ship.firstName} ${ship.lastName || ''}`.trim() : '';
-                                    const phone = printLabelOrder.customer_phone || ship.phone || '';
-                                    const address = printLabelOrder.customer_address || ship.address || '';
-                                    const city = printLabelOrder.customer_city || ship.city || '';
-                                    const state = printLabelOrder.customer_state || ship.state || '';
-                                    const pincode = printLabelOrder.customer_pincode || ship.pincode || '';
-
-                                    return (
-                                        <>
-                                            <div style={{ border: '2px solid #111827', borderRadius: '6px', padding: '12px', marginBottom: '12px' }}>
-                                                <div style={{ fontSize: '0.75rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#4B5563', borderBottom: '1px solid #E5E7EB', paddingBottom: '4px', marginBottom: '8px' }}>
-                                                    DELIVER TO (Consignee):
-                                                </div>
-                                                <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#000000' }}>
-                                                    {recipientName}
-                                                </div>
-                                                {contactPerson && contactPerson !== recipientName && (
-                                                    <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#374151', marginTop: '2px' }}>
-                                                        Person name: {contactPerson}
-                                                    </div>
-                                                )}
-                                                <div style={{ fontSize: '1rem', lineHeight: '1.4', marginTop: '6px', fontWeight: 600, color: '#111827' }}>
-                                                    {address}
-                                                </div>
-                                                <div style={{ fontSize: '1.15rem', fontWeight: 900, marginTop: '4px', color: '#000000' }}>
-                                                    {city ? `${city}, ` : ''}{state ? `${state} ` : ''}- {pincode}
-                                                </div>
-                                                <div style={{ marginTop: '8px', paddingTop: '6px', borderTop: '1px dashed #D1D5DB', fontSize: '1.15rem', fontWeight: 900, color: '#000000' }}>
-                                                    📞 PHONE: +91 {phone}
-                                                </div>
-                                            </div>
-
-                                            {/* FROM SECTION */}
-                                            <div style={{ border: '1px solid #6B7280', borderRadius: '6px', padding: '8px 10px', marginBottom: '12px', background: '#FAFAFA' }}>
-                                                <div style={{ fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', color: '#4B5563', marginBottom: '4px' }}>
-                                                    From (Sender):
-                                                </div>
-                                                <div style={{ fontSize: '1rem', fontWeight: 800, color: '#111827' }}>
-                                                    S.N.T
-                                                </div>
-                                                <div style={{ fontSize: '1rem', lineHeight: '1.4', marginTop: '6px', fontWeight: 600, color: '#111827' }}>
-                                                    Amanpuri B-54, Nangloi, New Delhi - 110041
-                                                </div>
-                                                <div style={{ fontSize: '0.875rem', fontWeight: 800, marginTop: '4px', color: '#111827' }}>
-                                                    📞 PHONE: +91 81787 68308
-                                                </div>
-                                            </div>
-                                        </>
-                                    );
-                                })()}
-
-                                {/* Footer Info & Tracking QR */}
-                                {/* <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #111827', paddingTop: '8px' }}>
-                                    <div style={{ fontSize: '0.8125rem', color: '#374151', lineHeight: 1.4 }}>
-                                        <div><strong>Date:</strong> {new Date(printLabelOrder.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
+                                <div style={{ border: '2px solid #111827', borderRadius: '6px', padding: '12px', marginBottom: '12px' }}>
+                                    <div style={{ fontSize: '0.75rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#4B5563', borderBottom: '1px solid #E5E7EB', paddingBottom: '4px', marginBottom: '8px' }}>
+                                        DELIVER TO (Consignee):
                                     </div>
-
-                                    <div style={{ textAlign: 'center' }}>
-                                        <QRCode
-                                            value={`${window.location.origin}/track/${printLabelOrder.order_number}`}
-                                            size={54}
-                                            style={{ height: '54px', width: '54px' }}
-                                            viewBox="0 0 54 54"
-                                        />
-                                        <div style={{ fontSize: '0.625rem', color: '#6B7280', marginTop: '2px', fontWeight: 700 }}>
-                                            SCAN TO TRACK
+                                    <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#000000' }}>
+                                        {printLabelOrder.recipient_name || printLabelOrder.customer_shop_name || 'Customer'}
+                                    </div>
+                                    {printLabelOrder.contact_person && (
+                                        <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#374151', marginTop: '2px' }}>
+                                            Person name: {printLabelOrder.contact_person}
                                         </div>
+                                    )}
+                                    <div style={{ fontSize: '1rem', lineHeight: '1.4', marginTop: '6px', fontWeight: 600, color: '#111827' }}>
+                                        {printLabelOrder.address || printLabelOrder.customer_address || ''}
                                     </div>
-                                </div> */}
+                                    <div style={{ fontSize: '1.15rem', fontWeight: 900, marginTop: '4px', color: '#000000' }}>
+                                        {printLabelOrder.city || printLabelOrder.customer_city ? `${printLabelOrder.city || printLabelOrder.customer_city}, ` : ''}
+                                        {printLabelOrder.state || printLabelOrder.customer_state ? `${printLabelOrder.state || printLabelOrder.customer_state} ` : ''}
+                                        - {printLabelOrder.pincode || printLabelOrder.customer_pincode || ''}
+                                    </div>
+                                    <div style={{ marginTop: '8px', paddingTop: '6px', borderTop: '1px dashed #D1D5DB', fontSize: '1.15rem', fontWeight: 900, color: '#000000' }}>
+                                        📞 PHONE: +91 {printLabelOrder.phone || printLabelOrder.customer_phone || ''}
+                                    </div>
+                                </div>
+
+                                {/* FROM SECTION */}
+                                <div style={{ border: '1px solid #6B7280', borderRadius: '6px', padding: '8px 10px', marginBottom: '8px', background: '#FAFAFA' }}>
+                                    <div style={{ fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', color: '#4B5563', marginBottom: '4px' }}>
+                                        From (Sender):
+                                    </div>
+                                    <div style={{ fontSize: '1rem', fontWeight: 800, color: '#111827' }}>
+                                        S.N.T
+                                    </div>
+                                    <div style={{ fontSize: '0.9rem', lineHeight: '1.4', marginTop: '4px', fontWeight: 600, color: '#111827' }}>
+                                        Amanpuri B-54, Nangloi, New Delhi - 110041
+                                    </div>
+                                    <div style={{ fontSize: '0.875rem', fontWeight: 800, marginTop: '4px', color: '#111827' }}>
+                                        📞 PHONE: +91 81787 68308
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
                         {/* Pinned Action Footer */}
-                        <div className="no-print" style={{ flexShrink: 0, padding: '12px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                            <button
-                                type="button"
-                                className="btn btn-outline-secondary"
-                                onClick={() => setPrintLabelOrder(null)}
-                            >
-                                Close
-                            </button>
-                            <button
-                                type="button"
-                                className="btn btn-primary"
-                                style={{ background: '#111827', borderColor: '#111827', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-                                onClick={handlePrintShippingLabel}
-                            >
-                                <i className="bi bi-printer-fill" /> Print / Save as PDF
-                            </button>
+                        <div className="no-print" style={{ flexShrink: 0, padding: '12px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                                {printLabelOrder.status !== 'cancelled' ? (
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-danger btn-sm"
+                                        style={{ fontWeight: 700 }}
+                                        onClick={() => handleCancelOrder(printLabelOrder)}
+                                        title="Cancel / Reject this order"
+                                    >
+                                        <i className="bi bi-x-circle" /> Reject Order
+                                    </button>
+                                ) : (
+                                    <span style={{ fontSize: '0.8rem', color: '#DC2626', fontWeight: 800, padding: '4px 8px', background: '#FEE2E2', borderRadius: '4px' }}>
+                                        Cancelled
+                                    </span>
+                                )}
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-danger btn-sm"
+                                    style={{ fontWeight: 700 }}
+                                    onClick={() => handleDeleteOrder(printLabelOrder)}
+                                    title="Permanently Delete this order"
+                                >
+                                    <i className="bi bi-trash" /> Delete Order
+                                </button>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-secondary"
+                                    onClick={() => setPrintLabelOrder(null)}
+                                >
+                                    Close
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-primary"
+                                    style={{ background: '#111827', borderColor: '#111827', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                                    onClick={handlePrintShippingLabel}
+                                >
+                                    <i className="bi bi-printer-fill" /> Print / Save as PDF
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>,
                 document.body
             )}
 
-            {/* ── IN-WEBSITE TAX INVOICE / BILL MODAL ── */}
+            {/* ── CLEAN DELIVERY CHALLAN PRINT MODAL ── */}
             {billOrder && createPortal(
                 <div
                     className="admin-modal-overlay"
@@ -4594,69 +5050,31 @@ export default function AdminPage() {
                                     Delivery Challan
                                 </h3>
                                 <div style={{ fontSize: '0.8rem', color: '#6B7280', marginTop: '2px' }}>
-                                    Order #{billOrder.order_number} &bull; Sender: S.N.T (Nangloi, New Delhi)
+                                    DC-#{billOrder.order_number} &bull; Sender: S.N.T (Nangloi, New Delhi)
                                 </div>
                             </div>
-                            <button className="close-btn" onClick={() => setBillOrder(null)}>
-                                <i className="bi bi-x-lg" />
-                            </button>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-warning"
+                                    onClick={() => {
+                                        const ord = billOrder;
+                                        setBillOrder(null);
+                                        openEditPortal(ord);
+                                    }}
+                                    style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                                    title="Open Tally-style portal to edit customer address, courier, and prices"
+                                >
+                                    <i className="bi bi-pencil-square" /> Edit in Billing Portal
+                                </button>
+                                <button className="close-btn" onClick={() => setBillOrder(null)}>
+                                    <i className="bi bi-x-lg" />
+                                </button>
+                            </div>
                         </div>
 
                         {/* Scrollable Modal Body */}
                         <div className="admin-modal__body" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '20px', background: '#F8FAFC' }}>
-                            {/* Live Shipping Charges Configuration Bar */}
-                            <div className="no-print" style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '8px', padding: '12px 16px', marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                                    <label style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1E40AF', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                        <i className="bi bi-truck" /> Add / Adjust Shipping Charges:
-                                    </label>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                        <span style={{ fontWeight: 800, color: '#1E40AF' }}>₹</span>
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            className="form-control form-control-sm"
-                                            style={{ width: '90px', fontWeight: 800, background: '#FFFFFF' }}
-                                            value={billShippingCharge}
-                                            onChange={(e) => setBillShippingCharge(Math.max(0, Number(e.target.value) || 0))}
-                                        />
-                                    </div>
-                                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                                        {[0, 50, 70, 80, 100, 150].map(amt => (
-                                            <button
-                                                key={amt}
-                                                type="button"
-                                                className="btn btn-xs"
-                                                style={{
-                                                    padding: '2px 8px',
-                                                    fontSize: '0.75rem',
-                                                    borderRadius: '4px',
-                                                    background: billShippingCharge === amt ? '#1D4ED8' : '#FFFFFF',
-                                                    color: billShippingCharge === amt ? '#FFFFFF' : '#1E40AF',
-                                                    border: '1px solid #93C5FD',
-                                                    fontWeight: 700,
-                                                    cursor: 'pointer'
-                                                }}
-                                                onClick={() => setBillShippingCharge(amt)}
-                                            >
-                                                {amt === 0 ? 'Free' : `₹${amt}`}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-                                <div>
-                                    <button
-                                        type="button"
-                                        className="btn btn-sm btn-outline-primary"
-                                        onClick={() => handleSaveOrderShipping(billOrder.id, billShippingCharge)}
-                                        disabled={savingShipping}
-                                        title="Save this shipping charge and updated total into the order database"
-                                    >
-                                        <i className="bi bi-save" /> {savingShipping ? 'Saving...' : 'Save to Order Total'}
-                                    </button>
-                                </div>
-                            </div>
-
                             {/* Printable Bill Box */}
                             <div className="bill-printable" id="printable-tax-invoice" style={{
                                 background: '#FFFFFF',
@@ -4675,9 +5093,6 @@ export default function AdminPage() {
                                         <div style={{ fontSize: '1.6rem', fontWeight: 900, letterSpacing: '1px', color: '#111827' }}>
                                             S.N.Traders
                                         </div>
-                                        {/* <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#374151', textTransform: 'uppercase', marginTop: '2px' }}>
-                                            Automotive Key Blanks, Flip Keys & Remotes
-                                        </div> */}
                                         <div style={{ fontSize: '0.82rem', color: '#4B5563', marginTop: '3px' }}>
                                             Amanpuri B-54, Nangloi, New Delhi - 110041
                                         </div>
@@ -4702,79 +5117,65 @@ export default function AdminPage() {
                                 </div>
 
                                 {/* 2. Customer & Dispatch Details */}
-                                {(() => {
-                                    const ship = typeof billOrder.shipping_address === 'string' ? JSON.parse(billOrder.shipping_address) : (billOrder.shipping_address || {});
-                                    const recipientName = billOrder.customer_shop_name || ship.shopName || ship.name || `${ship.firstName || ''} ${ship.lastName || ''}`.trim() || 'Valued Customer';
-                                    const contactPerson = ship.firstName ? `${ship.firstName} ${ship.lastName || ''}`.trim() : '';
-                                    const phone = billOrder.customer_phone || ship.phone || '';
-                                    const address = billOrder.customer_address || ship.address || '';
-                                    const city = billOrder.customer_city || ship.city || '';
-                                    const state = billOrder.customer_state || ship.state || '';
-                                    const pincode = billOrder.customer_pincode || ship.pincode || '';
-
-                                    return (
-                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', borderBottom: '1.5px solid #111827', paddingBottom: '12px', marginBottom: '16px' }}>
-                                            <div style={{ borderRight: '1px dashed #D1D5DB', paddingRight: '12px' }}>
-                                                <div style={{ fontSize: '0.75rem', fontWeight: 900, textTransform: 'uppercase', color: '#4B5563', marginBottom: '4px' }}>
-                                                    BILLED TO / CONSIGNEE:
-                                                </div>
-                                                <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#000000' }}>
-                                                    {recipientName}
-                                                </div>
-                                                {contactPerson && contactPerson !== recipientName && (
-                                                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginTop: '2px' }}>
-                                                        Attn: {contactPerson}
-                                                    </div>
-                                                )}
-                                                <div style={{ fontSize: '0.85rem', color: '#1F2937', marginTop: '4px', lineHeight: 1.35 }}>
-                                                    {address}
-                                                </div>
-                                                <div style={{ fontSize: '0.85rem', fontWeight: 800, marginTop: '2px' }}>
-                                                    {city ? `${city}, ` : ''}{state ? `${state} ` : ''}- {pincode}
-                                                </div>
-                                                <div style={{ fontSize: '0.85rem', fontWeight: 800, color: '#000000', marginTop: '4px' }}>
-                                                    📞 Contact: +91 {phone}
-                                                </div>
-                                            </div>
-
-                                            <div style={{ paddingLeft: '8px' }}>
-                                                <div style={{ fontSize: '0.75rem', fontWeight: 900, textTransform: 'uppercase', color: '#4B5563', marginBottom: '4px' }}>
-                                                    DISPATCH & PAYMENT INFO:
-                                                </div>
-                                                <div style={{ fontSize: '0.85rem', marginBottom: '3px' }}>
-                                                    <strong>Order ID:</strong> #{billOrder.order_number}
-                                                </div>
-                                                <div style={{ fontSize: '0.85rem', marginBottom: '3px' }}>
-                                                    <strong>Payment Mode:</strong> UPI
-                                                </div>
-                                                {billOrder.utr_number && (
-                                                    <div style={{ fontSize: '0.85rem', marginBottom: '3px' }}>
-                                                        <strong>UTR / Transaction Ref:</strong> <code style={{ fontWeight: 800 }}>{billOrder.utr_number}</code>
-                                                    </div>
-                                                )}
-                                                <div style={{ fontSize: '0.85rem', marginBottom: '3px' }}>
-                                                    <strong>Courier:</strong> {billOrder.courier_name || 'Standard Courier Service'}
-                                                </div>
-                                                {billOrder.tracking_number && (
-                                                    <div style={{ fontSize: '0.85rem', marginBottom: '3px' }}>
-                                                        <strong>AWB / Tracking No:</strong> <code style={{ fontWeight: 800 }}>{billOrder.tracking_number}</code>
-                                                    </div>
-                                                )}
-                                                <div style={{ fontSize: '0.85rem' }}>
-                                                    <strong>Dispatched From:</strong> Nangloi, New Delhi - 110041
-                                                </div>
-                                            </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', borderBottom: '1.5px solid #111827', paddingBottom: '12px', marginBottom: '16px' }}>
+                                    <div style={{ borderRight: '1px dashed #D1D5DB', paddingRight: '12px' }}>
+                                        <div style={{ fontSize: '0.75rem', fontWeight: 900, textTransform: 'uppercase', color: '#4B5563', marginBottom: '4px' }}>
+                                            BILLED TO / CONSIGNEE:
                                         </div>
-                                    );
-                                })()}
+                                        <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#000000' }}>
+                                            {billOrder.customer_shop_name || 'Valued Customer'}
+                                        </div>
+                                        {billOrder.contact_person && (
+                                            <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#374151', marginTop: '2px' }}>
+                                                Attn: {billOrder.contact_person}
+                                            </div>
+                                        )}
+                                        <div style={{ fontSize: '0.85rem', color: '#1F2937', marginTop: '4px', lineHeight: 1.35 }}>
+                                            {billOrder.customer_address || ''}
+                                        </div>
+                                        <div style={{ fontSize: '0.85rem', fontWeight: 800, marginTop: '2px' }}>
+                                            {billOrder.customer_city ? `${billOrder.customer_city}, ` : ''}{billOrder.customer_state ? `${billOrder.customer_state} ` : ''}- {billOrder.customer_pincode || ''}
+                                        </div>
+                                        <div style={{ fontSize: '0.85rem', fontWeight: 800, color: '#000000', marginTop: '4px' }}>
+                                            📞 Contact: +91 {billOrder.customer_phone || ''}
+                                        </div>
+                                    </div>
+
+                                    <div style={{ paddingLeft: '8px' }}>
+                                        <div style={{ fontSize: '0.75rem', fontWeight: 900, textTransform: 'uppercase', color: '#4B5563', marginBottom: '4px' }}>
+                                            DISPATCH & PAYMENT INFO:
+                                        </div>
+                                        <div style={{ fontSize: '0.85rem', marginBottom: '3px' }}>
+                                            <strong>Order ID:</strong> #{billOrder.order_number}
+                                        </div>
+                                        <div style={{ fontSize: '0.85rem', marginBottom: '3px' }}>
+                                            <strong>Payment Mode:</strong> UPI
+                                        </div>
+                                        {billOrder.utr_number && (
+                                            <div style={{ fontSize: '0.85rem', marginBottom: '3px' }}>
+                                                <strong>UTR / Transaction Ref:</strong> <code style={{ fontWeight: 800 }}>{billOrder.utr_number}</code>
+                                            </div>
+                                        )}
+                                        <div style={{ fontSize: '0.85rem', marginBottom: '3px' }}>
+                                            <strong>Courier:</strong> {billOrder.courier_name || 'Standard Courier Service'}
+                                        </div>
+                                        {billOrder.tracking_number && (
+                                            <div style={{ fontSize: '0.85rem', marginBottom: '3px' }}>
+                                                <strong>AWB / Tracking No:</strong> <code style={{ fontWeight: 800 }}>{billOrder.tracking_number}</code>
+                                            </div>
+                                        )}
+                                        <div style={{ fontSize: '0.85rem' }}>
+                                            <strong>Dispatched From:</strong> Nangloi, New Delhi - 110041
+                                        </div>
+                                    </div>
+                                </div>
 
                                 {/* 3. Items Table */}
                                 {(() => {
                                     const items = billOrder.order_items || [];
                                     const calculatedSubtotal = items.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)), 0);
-                                    const finalSubtotal = calculatedSubtotal > 0 ? calculatedSubtotal : Number(billOrder.subtotal || billOrder.total || 0);
                                     const shippingFee = Number(billShippingCharge || 0);
-                                    const grandTotal = finalSubtotal + shippingFee;
+                                    const grandTotal = calculatedSubtotal + shippingFee;
 
                                     return (
                                         <>
@@ -4840,7 +5241,7 @@ export default function AdminPage() {
                                                         <tbody>
                                                             <tr>
                                                                 <td style={{ padding: '6px 10px', borderBottom: '1px solid #E5E7EB', color: '#4B5563' }}>Subtotal (Goods):</td>
-                                                                <td style={{ padding: '6px 10px', borderBottom: '1px solid #E5E7EB', textAlign: 'right', fontWeight: 600 }}>₹{finalSubtotal.toFixed(2)}</td>
+                                                                <td style={{ padding: '6px 10px', borderBottom: '1px solid #E5E7EB', textAlign: 'right', fontWeight: 600 }}>₹{calculatedSubtotal.toFixed(2)}</td>
                                                             </tr>
                                                             <tr>
                                                                 <td style={{ padding: '6px 10px', borderBottom: '1px solid #E5E7EB', color: '#1E40AF', fontWeight: 700 }}>
@@ -4867,8 +5268,8 @@ export default function AdminPage() {
                                                     <div style={{ fontWeight: 800, textTransform: 'uppercase', color: '#111827', marginBottom: '4px' }}>
                                                         Terms & Conditions:
                                                     </div>
-                                                    <div style={{ fontWeight: 600 }}>Goods Delivered only Approval basis</div>
-                                                    <div style={{ marginTop: '2px' }}>Goods sent on approval basis only. Please approve or return within 7 days, else it will be treated as a confirmed</div>
+                                                    <div style={{ fontWeight: 600 }}>Goods Delivered only Approval basic</div>
+                                                    <div style={{ marginTop: '2px' }}>.Goods sent on approval basis only. Please approve or return within 7 days, else it will be treated as a confirmed</div>
                                                 </div>
                                                 <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'flex-end', minHeight: '65px' }}>
                                                     <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#111827' }}>
@@ -4886,48 +5287,486 @@ export default function AdminPage() {
                         </div>
 
                         {/* Pinned Action Footer */}
-                        <div className="no-print" style={{ flexShrink: 0, padding: '12px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                            <button
-                                type="button"
-                                className="btn btn-outline-secondary"
-                                onClick={() => setBillOrder(null)}
-                            >
-                                Close
-                            </button>
-                            <button
-                                type="button"
-                                className="btn btn-primary"
-                                style={{ background: '#059669', borderColor: '#059669', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-                                onClick={handlePrintBill}
-                            >
-                                <i className="bi bi-printer-fill" /> Print Challan / Save PDF
-                            </button>
+                        <div className="no-print" style={{ flexShrink: 0, padding: '12px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                                {billOrder.status !== 'cancelled' ? (
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-danger btn-sm"
+                                        style={{ fontWeight: 700 }}
+                                        onClick={() => handleCancelOrder(billOrder)}
+                                        title="Cancel / Reject this order"
+                                    >
+                                        <i className="bi bi-x-circle" /> Reject Order
+                                    </button>
+                                ) : (
+                                    <span style={{ fontSize: '0.8rem', color: '#DC2626', fontWeight: 800, padding: '4px 8px', background: '#FEE2E2', borderRadius: '4px' }}>
+                                        Cancelled
+                                    </span>
+                                )}
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-danger btn-sm"
+                                    style={{ fontWeight: 700 }}
+                                    onClick={() => handleDeleteOrder(billOrder)}
+                                    title="Permanently Delete this order"
+                                >
+                                    <i className="bi bi-trash" /> Delete Order
+                                </button>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-secondary"
+                                    onClick={() => setBillOrder(null)}
+                                >
+                                    Close
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-primary"
+                                    style={{ background: '#059669', borderColor: '#059669', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                                    onClick={handlePrintBill}
+                                >
+                                    <i className="bi bi-printer-fill" /> Print Challan / Save PDF
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>,
                 document.body
             )}
 
-{/* ── TALLY STYLE TAX INVOICE MODAL (FULLY EDITABLE) ── */}
+            {/* ── DEDICATED ORDER BILLING & SHIPPING PORTAL MODAL ── */}
+            {editPortalOrder && createPortal(
+                <div
+                    className="admin-modal-overlay"
+                    style={{ overflowY: 'auto', padding: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    onClick={(e) => { if (e.target === e.currentTarget) setEditPortalOrder(null) }}
+                >
+                    <div
+                        className="admin-modal"
+                        style={{
+                            maxWidth: '920px',
+                            width: '100%',
+                            maxHeight: '92vh',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            borderRadius: '16px',
+                            overflow: 'hidden',
+                            boxShadow: '0 25px 60px rgba(0,0,0,0.35)',
+                            margin: 'auto'
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {/* Modal Header */}
+                        <div className="admin-modal__head" style={{ flexShrink: 0, padding: '14px 20px', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div>
+                                <h3 style={{ margin: 0, fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <i className="bi bi-pencil-square" style={{ color: '#D97706' }} />
+                                    Order Billing & Shipping Portal: #{editPortalOrder.order_number}
+                                </h3>
+                                <div style={{ fontSize: '0.8rem', color: '#6B7280', marginTop: '2px' }}>
+                                    Edit customer details, address, and product prices here (like in Tally). Both Delivery Challan and Shipping Label will reflect these exact changes.
+                                </div>
+                            </div>
+                            <button className="close-btn" onClick={() => setEditPortalOrder(null)}>
+                                <i className="bi bi-x-lg" />
+                            </button>
+                        </div>
+
+                        {/* Modal Body */}
+                        <div className="admin-modal__body" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '20px', background: '#F8FAFC' }}>
+                            {/* 1. Customer & Consignee Details */}
+                            <div style={{ background: '#FFFFFF', borderRadius: '10px', border: '1px solid #E2E8F0', padding: '16px', marginBottom: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+                                <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#1E40AF', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <i className="bi bi-geo-alt-fill" /> 1. Customer & Delivery Address
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+                                    <div>
+                                        <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px', display: 'block' }}>Shop / Customer Name *</label>
+                                        <input
+                                            type="text"
+                                            className="form-control form-control-sm"
+                                            style={{ fontWeight: 700 }}
+                                            value={editPortalOrder.customer_shop_name || ''}
+                                            onChange={(e) => setEditPortalOrder({ ...editPortalOrder, customer_shop_name: e.target.value })}
+                                            placeholder="e.g. Raja Key Maker"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px', display: 'block' }}>Contact Person Name</label>
+                                        <input
+                                            type="text"
+                                            className="form-control form-control-sm"
+                                            value={editPortalOrder.contact_person || ''}
+                                            onChange={(e) => setEditPortalOrder({ ...editPortalOrder, contact_person: e.target.value })}
+                                            placeholder="Attn / Person Name"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px', display: 'block' }}>Mobile / Phone Number *</label>
+                                        <input
+                                            type="text"
+                                            className="form-control form-control-sm"
+                                            style={{ fontWeight: 700 }}
+                                            value={editPortalOrder.customer_phone || ''}
+                                            onChange={(e) => setEditPortalOrder({ ...editPortalOrder, customer_phone: e.target.value })}
+                                            placeholder="10 Digit Phone Number"
+                                        />
+                                    </div>
+                                </div>
+                                <div style={{ marginBottom: '12px' }}>
+                                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px', display: 'block' }}>Complete Street Address *</label>
+                                    <textarea
+                                        rows={2}
+                                        className="form-control form-control-sm"
+                                        value={editPortalOrder.customer_address || ''}
+                                        onChange={(e) => setEditPortalOrder({ ...editPortalOrder, customer_address: e.target.value })}
+                                        placeholder="Building name, shop number, road, landmark"
+                                    />
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.2fr 1fr', gap: '12px' }}>
+                                    <div>
+                                        <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px', display: 'block' }}>City *</label>
+                                        <input
+                                            type="text"
+                                            className="form-control form-control-sm"
+                                            style={{ fontWeight: 700 }}
+                                            value={editPortalOrder.customer_city || ''}
+                                            onChange={(e) => setEditPortalOrder({ ...editPortalOrder, customer_city: e.target.value })}
+                                            placeholder="City"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px', display: 'block' }}>State *</label>
+                                        <input
+                                            type="text"
+                                            className="form-control form-control-sm"
+                                            style={{ fontWeight: 700 }}
+                                            value={editPortalOrder.customer_state || ''}
+                                            onChange={(e) => setEditPortalOrder({ ...editPortalOrder, customer_state: e.target.value })}
+                                            placeholder="State"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px', display: 'block' }}>Pincode *</label>
+                                        <input
+                                            type="text"
+                                            className="form-control form-control-sm"
+                                            style={{ fontWeight: 700 }}
+                                            value={editPortalOrder.customer_pincode || ''}
+                                            onChange={(e) => setEditPortalOrder({ ...editPortalOrder, customer_pincode: e.target.value })}
+                                            placeholder="Pincode"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* 2. Courier & Tracking Details */}
+                            <div style={{ background: '#FFFFFF', borderRadius: '10px', border: '1px solid #E2E8F0', padding: '16px', marginBottom: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+                                <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#D97706', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <i className="bi bi-truck" /> 2. Courier & Dispatch Details
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                                    <div>
+                                        <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px', display: 'block' }}>Courier Partner Name</label>
+                                        <input
+                                            type="text"
+                                            className="form-control form-control-sm"
+                                            style={{ fontWeight: 700 }}
+                                            value={editPortalOrder.courier_name || ''}
+                                            onChange={(e) => setEditPortalOrder({ ...editPortalOrder, courier_name: e.target.value })}
+                                            placeholder="e.g. DTDC, Shree Maruti, Delhivery"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px', display: 'block' }}>AWB / Consignment / Tracking No</label>
+                                        <input
+                                            type="text"
+                                            className="form-control form-control-sm"
+                                            style={{ fontWeight: 700, fontFamily: 'monospace' }}
+                                            value={editPortalOrder.tracking_number || ''}
+                                            onChange={(e) => setEditPortalOrder({ ...editPortalOrder, tracking_number: e.target.value })}
+                                            placeholder="Tracking / Consignment Number"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* 3. Products & Pricing (Tally Voucher Table) */}
+                            <div style={{ background: '#FFFFFF', borderRadius: '10px', border: '1px solid #E2E8F0', padding: '16px', marginBottom: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+                                <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <span><i className="bi bi-table" /> 3. Product Items & Prices (Tally Entry)</span>
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-success"
+                                        onClick={handleAddPortalItem}
+                                        style={{ fontWeight: 700, fontSize: '0.78rem' }}
+                                    >
+                                        <i className="bi bi-plus-circle" /> Add Product Item
+                                    </button>
+                                </div>
+
+                                {(() => {
+                                    const items = editPortalOrder.order_items || [];
+                                    const calculatedSubtotal = items.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)), 0);
+                                    const fee = Math.max(0, Number(editPortalOrder.delivery_fee) || 0);
+                                    const grandTotal = calculatedSubtotal + fee;
+
+                                    return (
+                                        <>
+                                            <div className="table-responsive" style={{ marginBottom: '12px' }}>
+                                                <table className="table table-bordered table-sm align-middle mb-0" style={{ fontSize: '0.85rem' }}>
+                                                    <thead style={{ background: '#F1F5F9' }}>
+                                                        <tr>
+                                                            <th style={{ width: '40px', textAlign: 'center' }}>#</th>
+                                                            <th>Item Name / Description</th>
+                                                            <th style={{ width: '120px' }}>SKU</th>
+                                                            <th style={{ width: '90px', textAlign: 'center' }}>Qty</th>
+                                                            <th style={{ width: '120px', textAlign: 'right' }}>Rate (₹)</th>
+                                                            <th style={{ width: '130px', textAlign: 'right' }}>Amount (₹)</th>
+                                                            <th style={{ width: '50px', textAlign: 'center' }}></th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {items.map((item, idx) => {
+                                                            const qty = Number(item.quantity || 1);
+                                                            const price = Number(item.price || 0);
+                                                            const lineTotal = qty * price;
+                                                            return (
+                                                                <tr key={item.id || idx}>
+                                                                    <td style={{ textAlign: 'center', fontWeight: 700, color: '#64748B' }}>{idx + 1}</td>
+                                                                    <td>
+                                                                        <input
+                                                                            type="text"
+                                                                            className="form-control form-control-sm"
+                                                                            style={{ fontWeight: 600 }}
+                                                                            value={item.name || ''}
+                                                                            onChange={(e) => handlePortalItemChange(idx, 'name', e.target.value)}
+                                                                            placeholder="Item Name / Description"
+                                                                        />
+                                                                    </td>
+                                                                    <td>
+                                                                        <input
+                                                                            type="text"
+                                                                            className="form-control form-control-sm"
+                                                                            style={{ fontSize: '0.78rem' }}
+                                                                            value={item.sku || ''}
+                                                                            onChange={(e) => handlePortalItemChange(idx, 'sku', e.target.value)}
+                                                                            placeholder="SKU"
+                                                                        />
+                                                                    </td>
+                                                                    <td>
+                                                                        <input
+                                                                            type="number"
+                                                                            min="1"
+                                                                            className="form-control form-control-sm text-center"
+                                                                            style={{ fontWeight: 700 }}
+                                                                            value={item.quantity}
+                                                                            onChange={(e) => handlePortalItemChange(idx, 'quantity', e.target.value)}
+                                                                        />
+                                                                    </td>
+                                                                    <td>
+                                                                        <input
+                                                                            type="number"
+                                                                            step="0.01"
+                                                                            min="0"
+                                                                            className="form-control form-control-sm text-end"
+                                                                            style={{ fontWeight: 700 }}
+                                                                            value={item.price}
+                                                                            onChange={(e) => handlePortalItemChange(idx, 'price', e.target.value)}
+                                                                        />
+                                                                    </td>
+                                                                    <td style={{ textAlign: 'right', fontWeight: 800, color: '#0F172A' }}>
+                                                                        ₹{lineTotal.toFixed(2)}
+                                                                    </td>
+                                                                    <td style={{ textAlign: 'center' }}>
+                                                                        <button
+                                                                            type="button"
+                                                                            className="btn btn-sm btn-link text-danger p-0"
+                                                                            onClick={() => handleRemovePortalItem(idx)}
+                                                                            title="Delete item row"
+                                                                        >
+                                                                            <i className="bi bi-trash-fill" />
+                                                                        </button>
+                                                                    </td>
+                                                                </tr>
+                                                            );
+                                                        })}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+
+                                            {/* 4. Shipping & Totals Bar */}
+                                            <div style={{ background: '#F8FAFC', borderRadius: '8px', padding: '14px', border: '1px solid #E2E8F0', display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '16px', alignItems: 'center' }}>
+                                                <div>
+                                                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px' }}>Shipping Charges (Delivery Fee):</div>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                            <span style={{ fontWeight: 800 }}>₹</span>
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                className="form-control form-control-sm"
+                                                                style={{ width: '85px', fontWeight: 800 }}
+                                                                value={editPortalOrder.delivery_fee}
+                                                                onChange={(e) => setEditPortalOrder({ ...editPortalOrder, delivery_fee: Math.max(0, Number(e.target.value) || 0) })}
+                                                            />
+                                                        </div>
+                                                        <div style={{ display: 'flex', gap: '4px' }}>
+                                                            {[0, 50, 70, 80, 100, 150].map(amt => (
+                                                                <button
+                                                                    key={amt}
+                                                                    type="button"
+                                                                    className="btn btn-xs"
+                                                                    style={{
+                                                                        padding: '2px 8px',
+                                                                        fontSize: '0.75rem',
+                                                                        borderRadius: '4px',
+                                                                        background: Number(editPortalOrder.delivery_fee) === amt ? '#1D4ED8' : '#FFFFFF',
+                                                                        color: Number(editPortalOrder.delivery_fee) === amt ? '#FFFFFF' : '#1E40AF',
+                                                                        border: '1px solid #93C5FD',
+                                                                        fontWeight: 700,
+                                                                        cursor: 'pointer'
+                                                                    }}
+                                                                    onClick={() => setEditPortalOrder({ ...editPortalOrder, delivery_fee: amt })}
+                                                                >
+                                                                    {amt === 0 ? 'Free' : `₹${amt}`}
+                                                                </button>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                    <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '8px', fontStyle: 'italic' }}>
+                                                        <strong>In Words:</strong> {numberToIndianWords(grandTotal)}
+                                                    </div>
+                                                </div>
+
+                                                <div style={{ borderLeft: '1px dashed #CBD5E1', paddingLeft: '16px' }}>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '4px' }}>
+                                                        <span style={{ color: '#64748B' }}>Subtotal (Goods):</span>
+                                                        <span style={{ fontWeight: 700 }}>₹{calculatedSubtotal.toFixed(2)}</span>
+                                                    </div>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '6px' }}>
+                                                        <span style={{ color: '#1E40AF', fontWeight: 600 }}>Shipping Fee:</span>
+                                                        <span style={{ color: '#1E40AF', fontWeight: 700 }}>₹{fee.toFixed(2)}</span>
+                                                    </div>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.05rem', fontWeight: 900, borderTop: '2px solid #0F172A', paddingTop: '6px' }}>
+                                                        <span>GRAND TOTAL:</span>
+                                                        <span style={{ color: '#059669' }}>₹{grandTotal.toFixed(2)}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </>
+                                    );
+                                })()}
+                            </div>
+                        </div>
+
+                        {/* Modal Footer Actions */}
+                        <div className="admin-modal__foot" style={{ flexShrink: 0, padding: '12px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                                {editPortalOrder.status !== 'cancelled' ? (
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-danger btn-sm"
+                                        style={{ fontWeight: 700 }}
+                                        onClick={() => handleCancelOrder(editPortalOrder)}
+                                        title="Cancel / Reject this order"
+                                    >
+                                        <i className="bi bi-x-circle" /> Reject Order
+                                    </button>
+                                ) : (
+                                    <span style={{ fontSize: '0.8rem', color: '#DC2626', fontWeight: 800, padding: '4px 8px', background: '#FEE2E2', borderRadius: '4px' }}>
+                                        Cancelled
+                                    </span>
+                                )}
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-danger btn-sm"
+                                    style={{ fontWeight: 700 }}
+                                    onClick={() => handleDeleteOrder(editPortalOrder)}
+                                    title="Permanently Delete this order"
+                                >
+                                    <i className="bi bi-trash" /> Delete Order
+                                </button>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-secondary"
+                                    onClick={() => setEditPortalOrder(null)}
+                                >
+                                    Close
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-success"
+                                    style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                                    onClick={() => handleSaveEditPortal()}
+                                    disabled={savingEditPortal}
+                                >
+                                    <i className="bi bi-save" /> {savingEditPortal ? 'Saving...' : 'Save Changes'}
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-success"
+                                    style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                                    onClick={() => handleSaveEditPortal({ andPrint: 'challan' })}
+                                    disabled={savingEditPortal}
+                                    title="Save and preview clean Delivery Challan"
+                                >
+                                    <i className="bi bi-file-earmark-text" /> Save & Print Challan
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-dark"
+                                    style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                                    onClick={() => handleSaveEditPortal({ andPrint: 'label' })}
+                                    disabled={savingEditPortal}
+                                    title="Save and preview clean Shipping Label"
+                                >
+                                    <i className="bi bi-printer" /> Save & Print Label
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-primary"
+                                    style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                                    onClick={() => handleSaveEditPortal({ andPrint: 'invoice' })}
+                                    disabled={savingEditPortal}
+                                    title="Save and preview clean Tax Invoice (Tally style)"
+                                >
+                                    <i className="bi bi-file-earmark-spreadsheet" /> Save & Print Invoice
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
+
+            {/* ── TALLY STYLE TAX INVOICE MODAL (FULLY EDITABLE) ── */}
             {taxInvoiceData && createPortal(
-                <div 
-                    className="admin-modal-overlay" 
+                <div
+                    className="admin-modal-overlay"
                     style={{ overflowY: 'auto', padding: '16px', display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}
                     onClick={(e) => { if (e.target === e.currentTarget) setTaxInvoiceData(null) }}
                 >
-                    <div 
-                        className="admin-modal" 
-                        style={{ 
-                            maxWidth: '920px', 
+                    <div
+                        className="admin-modal"
+                        style={{
+                            maxWidth: '920px',
                             width: '100%',
-                            maxHeight: '94vh', 
-                            display: 'flex', 
-                            flexDirection: 'column', 
+                            maxHeight: '94vh',
+                            display: 'flex',
+                            flexDirection: 'column',
                             borderRadius: '14px',
                             overflow: 'hidden',
                             boxShadow: '0 25px 60px rgba(0,0,0,0.35)',
                             margin: 'auto'
-                        }} 
+                        }}
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* Modal Head */}
@@ -4941,17 +5780,34 @@ export default function AdminPage() {
                                     Click any field below to edit (Party PAN, Aadhaar, GSTIN, HSN, Quantities, Rates) like Tally, then Print or Save PDF.
                                 </div>
                             </div>
-                            <button className="close-btn" onClick={() => setTaxInvoiceData(null)}>
-                                <i className="bi bi-x-lg" />
-                            </button>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-warning"
+                                    onClick={() => {
+                                        const ord = orders.find(o => o.id === taxInvoiceData.order_id) || selectedOrder;
+                                        if (ord) {
+                                            setTaxInvoiceData(null);
+                                            openEditPortal(ord);
+                                        }
+                                    }}
+                                    style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                                    title="Open Tally-style portal to edit customer address, courier, and prices"
+                                >
+                                    <i className="bi bi-pencil-square" /> Edit in Billing Portal
+                                </button>
+                                <button className="close-btn" onClick={() => setTaxInvoiceData(null)}>
+                                    <i className="bi bi-x-lg" />
+                                </button>
+                            </div>
                         </div>
 
                         {/* Top Interactive Controls Toolbar */}
                         <div className="no-print" style={{ flexShrink: 0, background: '#EFF6FF', borderBottom: '1px solid #BFDBFE', padding: '10px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                                <button 
-                                    type="button" 
-                                    className="btn btn-sm" 
+                                <button
+                                    type="button"
+                                    className="btn btn-sm"
                                     style={{ background: '#1E40AF', color: '#FFFFFF', fontWeight: 700, fontSize: '0.8rem' }}
                                     onClick={() => {
                                         const newItem = {
@@ -4969,9 +5825,9 @@ export default function AdminPage() {
                                 >
                                     <i className="bi bi-plus-circle" /> Add Item
                                 </button>
-                                <button 
-                                    type="button" 
-                                    className="btn btn-sm btn-outline-primary" 
+                                <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-primary"
                                     style={{ fontWeight: 700, fontSize: '0.8rem' }}
                                     onClick={() => {
                                         setTaxInvoiceData({
@@ -4991,7 +5847,7 @@ export default function AdminPage() {
                                 </button>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', fontWeight: 700, color: '#1E3A8A' }}>
                                     <span>Shipping (₹):</span>
-                                    <input 
+                                    <input
                                         type="number"
                                         min="0"
                                         style={{ width: '70px', padding: '2px 6px', borderRadius: '4px', border: '1px solid #93C5FD', fontWeight: 800 }}
@@ -5001,10 +5857,10 @@ export default function AdminPage() {
                                 </div>
                                 <div style={{ display: 'flex', gap: '3px' }}>
                                     {[18, 28, 5, 0].map(tax => (
-                                        <button 
-                                            key={tax} 
-                                            type="button" 
-                                            className="btn btn-xs" 
+                                        <button
+                                            key={tax}
+                                            type="button"
+                                            className="btn btn-xs"
                                             style={{ padding: '2px 6px', fontSize: '0.72rem', background: '#FFFFFF', border: '1px solid #93C5FD', color: '#1E40AF', fontWeight: 700 }}
                                             onClick={() => {
                                                 const half = tax / 2;
@@ -5018,8 +5874,8 @@ export default function AdminPage() {
                                 </div>
                             </div>
 
-                            <button 
-                                type="button" 
+                            <button
+                                type="button"
                                 className="btn btn-sm btn-primary"
                                 style={{ background: '#059669', borderColor: '#059669', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                                 onClick={handlePrintTaxInvoice}
@@ -5046,8 +5902,8 @@ export default function AdminPage() {
                                 };
 
                                 return (
-                                    <div 
-                                        className="tally-invoice-printable" 
+                                    <div
+                                        className="tally-invoice-printable"
                                         id="printable-tally-invoice"
                                         style={{
                                             background: '#FFFFFF',
@@ -5066,7 +5922,7 @@ export default function AdminPage() {
                                         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', paddingBottom: '6px', borderBottom: '1px solid #000000' }}>
                                             <div style={{ fontSize: '11px', fontWeight: 700, display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                                                 <span style={{ marginRight: '4px', flexShrink: 0 }}>GSTIN :</span>
-                                                <input 
+                                                <input
                                                     style={{ border: 'none', borderBottom: '1px dashed #9CA3AF', fontWeight: 800, fontFamily: 'monospace', fontSize: '11px', width: '160px', background: 'transparent' }}
                                                     value={taxInvoiceData.seller_gstin}
                                                     onChange={(e) => setTaxInvoiceData({ ...taxInvoiceData, seller_gstin: e.target.value.toUpperCase() })}
@@ -5076,7 +5932,7 @@ export default function AdminPage() {
                                                 TAX INVOICE
                                             </div>
                                             <div style={{ textAlign: 'right', fontSize: '10px', fontStyle: 'italic', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', whiteSpace: 'nowrap' }}>
-                                                <input 
+                                                <input
                                                     style={{ border: 'none', borderBottom: '1px dashed #9CA3AF', fontSize: '10px', textAlign: 'right', fontStyle: 'italic', width: '100px', background: 'transparent' }}
                                                     value={taxInvoiceData.copy_type}
                                                     onChange={(e) => setTaxInvoiceData({ ...taxInvoiceData, copy_type: e.target.value })}
@@ -5086,17 +5942,17 @@ export default function AdminPage() {
 
                                         {/* 2. Company Name & Contact Header */}
                                         <div style={{ textAlign: 'center', padding: '6px 0 8px 0' }}>
-                                            <input 
+                                            <input
                                                 style={{ width: '100%', textAlign: 'center', fontSize: '18px', fontWeight: 900, border: 'none', borderBottom: '1px dashed #E2E8F0', color: '#000000', background: 'transparent', letterSpacing: '0.5px' }}
                                                 value={taxInvoiceData.seller_name}
                                                 onChange={(e) => setTaxInvoiceData({ ...taxInvoiceData, seller_name: e.target.value })}
                                             />
-                                            <input 
+                                            <input
                                                 style={{ width: '100%', textAlign: 'center', fontSize: '10px', border: 'none', borderBottom: '1px dashed #E2E8F0', color: '#374151', background: 'transparent', marginTop: '2px' }}
                                                 value={taxInvoiceData.seller_address}
                                                 onChange={(e) => setTaxInvoiceData({ ...taxInvoiceData, seller_address: e.target.value })}
                                             />
-                                            <input 
+                                            <input
                                                 style={{ width: '100%', textAlign: 'center', fontSize: '10px', border: 'none', borderBottom: '1px dashed #E2E8F0', color: '#374151', background: 'transparent', marginTop: '2px' }}
                                                 value={taxInvoiceData.seller_contact}
                                                 onChange={(e) => setTaxInvoiceData({ ...taxInvoiceData, seller_contact: e.target.value })}
@@ -5154,13 +6010,13 @@ export default function AdminPage() {
                                                 <div style={{ fontWeight: 800, textDecoration: 'underline', marginBottom: '3px' }}>
                                                     Billed to :
                                                 </div>
-                                                <input 
+                                                <input
                                                     style={{ width: '100%', fontWeight: 800, fontSize: '11px', border: 'none', borderBottom: '1px dashed #CBD5E1', marginBottom: '2px', background: 'transparent' }}
                                                     placeholder="Party Name (e.g. Smiley N Trader Delhi)"
                                                     value={taxInvoiceData.billed_name}
                                                     onChange={(e) => setTaxInvoiceData({ ...taxInvoiceData, billed_name: e.target.value })}
                                                 />
-                                                <textarea 
+                                                <textarea
                                                     rows="2"
                                                     style={{ width: '100%', fontSize: '10px', border: 'none', borderBottom: '1px dashed #CBD5E1', resize: 'vertical', lineHeight: 1.25, background: 'transparent', marginBottom: '4px' }}
                                                     placeholder="Party Full Address"
@@ -5199,13 +6055,13 @@ export default function AdminPage() {
                                                 <div style={{ fontWeight: 800, textDecoration: 'underline', marginBottom: '3px' }}>
                                                     Shipped to :
                                                 </div>
-                                                <input 
+                                                <input
                                                     style={{ width: '100%', fontWeight: 800, fontSize: '11px', border: 'none', borderBottom: '1px dashed #CBD5E1', marginBottom: '2px', background: 'transparent' }}
                                                     placeholder="Consignee Name (e.g. Smiley N Trader Delhi)"
                                                     value={taxInvoiceData.shipped_name}
                                                     onChange={(e) => setTaxInvoiceData({ ...taxInvoiceData, shipped_name: e.target.value })}
                                                 />
-                                                <textarea 
+                                                <textarea
                                                     rows="2"
                                                     style={{ width: '100%', fontSize: '10px', border: 'none', borderBottom: '1px dashed #CBD5E1', resize: 'vertical', lineHeight: 1.25, background: 'transparent', marginBottom: '4px' }}
                                                     placeholder="Consignee Delivery Address"
@@ -5263,7 +6119,7 @@ export default function AdminPage() {
                                                     <tr key={it.id || idx}>
                                                         <td style={{ border: cellBorder, textAlign: 'center', fontSize: '10px' }}>{idx + 1}.</td>
                                                         <td style={{ border: cellBorder, padding: '2px 4px' }}>
-                                                            <input 
+                                                            <input
                                                                 style={{ ...rowInputStyle, fontWeight: 700 }}
                                                                 value={it.description}
                                                                 placeholder="Item description"
@@ -5275,7 +6131,7 @@ export default function AdminPage() {
                                                             />
                                                         </td>
                                                         <td style={{ border: cellBorder, padding: '2px 4px', textAlign: 'center' }}>
-                                                            <input 
+                                                            <input
                                                                 style={{ ...rowInputStyle, textAlign: 'center', fontFamily: 'monospace' }}
                                                                 value={it.hsn}
                                                                 placeholder="HSN"
@@ -5287,7 +6143,7 @@ export default function AdminPage() {
                                                             />
                                                         </td>
                                                         <td style={{ border: cellBorder, padding: '2px 4px', textAlign: 'center' }}>
-                                                            <input 
+                                                            <input
                                                                 type="number"
                                                                 min="0"
                                                                 style={{ ...rowInputStyle, textAlign: 'center', fontWeight: 700 }}
@@ -5300,7 +6156,7 @@ export default function AdminPage() {
                                                             />
                                                         </td>
                                                         <td style={{ border: cellBorder, padding: '2px 4px', textAlign: 'center' }}>
-                                                            <input 
+                                                            <input
                                                                 style={{ ...rowInputStyle, textAlign: 'center' }}
                                                                 value={it.unit || 'Pcs'}
                                                                 onChange={(e) => {
@@ -5311,7 +6167,7 @@ export default function AdminPage() {
                                                             />
                                                         </td>
                                                         <td style={{ border: cellBorder, padding: '2px 4px', textAlign: 'right' }}>
-                                                            <input 
+                                                            <input
                                                                 type="number"
                                                                 step="0.01"
                                                                 style={{ ...rowInputStyle, textAlign: 'right' }}
@@ -5325,7 +6181,7 @@ export default function AdminPage() {
                                                         </td>
                                                         <td style={{ border: cellBorder, padding: '2px 4px', textAlign: 'right' }}>
                                                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
-                                                                <input 
+                                                                <input
                                                                     type="number"
                                                                     step="0.01"
                                                                     style={{ ...rowInputStyle, width: '36px', textAlign: 'right' }}
@@ -5344,7 +6200,7 @@ export default function AdminPage() {
                                                         </td>
                                                         <td style={{ border: cellBorder, padding: '2px 4px', textAlign: 'right' }}>
                                                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
-                                                                <input 
+                                                                <input
                                                                     type="number"
                                                                     step="0.01"
                                                                     style={{ ...rowInputStyle, width: '36px', textAlign: 'right' }}
@@ -5365,8 +6221,8 @@ export default function AdminPage() {
                                                             {it.lineTotal.toFixed(2)}
                                                         </td>
                                                         <td className="no-print" style={{ border: cellBorder, textAlign: 'center', padding: '0 2px' }}>
-                                                            <button 
-                                                                type="button" 
+                                                            <button
+                                                                type="button"
                                                                 onClick={() => {
                                                                     const updated = [...taxInvoiceData.items];
                                                                     updated.splice(idx, 1);
@@ -5464,14 +6320,14 @@ export default function AdminPage() {
                                             <div style={{ fontWeight: 800, textDecoration: 'underline', fontSize: '10.5px', marginBottom: '2px' }}>
                                                 Declaration
                                             </div>
-                                            <textarea 
+                                            <textarea
                                                 rows="2"
                                                 style={{ width: '100%', fontSize: '9px', textAlign: 'center', border: 'none', background: 'transparent', resize: 'vertical', lineHeight: 1.25, color: '#222' }}
                                                 value={taxInvoiceData.declaration_line1}
                                                 onChange={(e) => setTaxInvoiceData({ ...taxInvoiceData, declaration_line1: e.target.value })}
                                             />
                                             <div style={{ display: 'flex', justifyContent: 'center', marginTop: '2px' }}>
-                                                <input 
+                                                <input
                                                     style={{ width: '140px', fontSize: '9px', textAlign: 'center', border: 'none', background: 'transparent', fontWeight: 600 }}
                                                     value={taxInvoiceData.declaration_line2}
                                                     onChange={(e) => setTaxInvoiceData({ ...taxInvoiceData, declaration_line2: e.target.value })}
@@ -5526,15 +6382,15 @@ export default function AdminPage() {
 
                         {/* Modal Action Footer */}
                         <div className="no-print" style={{ flexShrink: 0, padding: '10px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                            <button 
-                                type="button" 
-                                className="btn btn-outline-secondary" 
+                            <button
+                                type="button"
+                                className="btn btn-outline-secondary"
                                 onClick={() => setTaxInvoiceData(null)}
                             >
                                 Close
                             </button>
-                            <button 
-                                type="button" 
+                            <button
+                                type="button"
                                 className="btn btn-primary"
                                 style={{ background: '#059669', borderColor: '#059669', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                                 onClick={handlePrintTaxInvoice}
