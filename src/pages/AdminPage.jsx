@@ -2073,48 +2073,55 @@ export default function AdminPage() {
 
     return (
         <div className="admin-container">
-            <header className="admin-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-                <div>
-                    <h1><i className="bi bi-shield-lock" /> Smiley N Traders Admin Panel</h1>
-                    <p>Manage products, orders, and real-time shipment updates.</p>
+            <header className="admin-header">
+                <div className="admin-header__info">
+                    <h1><i className="bi bi-shield-lock-fill" style={{ color: 'var(--cta, #B88424)' }} /> Smiley N Traders</h1>
+                    <p>Store Admin &bull; Inventory, Orders & Dispatch</p>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <div className="admin-header__actions">
                     <button
-                        className="btn btn-outline-danger"
+                        className="btn btn-outline-danger admin-btn-action"
                         onClick={handleLockAdmin}
                         title="Lock and sign out of admin panel"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 16px', borderRadius: '10px', fontWeight: '700', fontSize: '0.9rem' }}
                     >
                         <i className="bi bi-lock-fill" />
-                        Lock Admin
+                        <span>Lock Admin</span>
                     </button>
                     <button
-                        className="btn btn-outline-primary"
+                        className="btn btn-outline-primary admin-btn-action"
                         onClick={handleSyncMockData}
                         disabled={syncing}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '10px', fontWeight: '700', fontSize: '0.9rem' }}
                     >
                         <i className={`bi ${syncing ? 'bi-arrow-repeat bi-spin' : 'bi-database-fill-gear'}`} />
-                        {syncing ? 'Syncing to Neon DB...' : 'Sync Mock Data to Database'}
+                        <span>{syncing ? 'Syncing...' : 'Sync Database'}</span>
                     </button>
                 </div>
             </header>
 
             <div className="admin-tabs">
                 <button className={`admin-tab ${tab === 'products' ? 'active' : ''}`} onClick={() => setTab('products')}>
-                    <i className="bi bi-box" /> Products
+                    <i className="bi bi-box-seam" />
+                    <span>Products</span>
                 </button>
                 <button className={`admin-tab ${tab === 'collections' ? 'active' : ''}`} onClick={() => setTab('collections')}>
-                    <i className="bi bi-grid-3x3-gap-fill" /> Collections
+                    <i className="bi bi-grid-3x3-gap-fill" />
+                    <span>Collections</span>
                 </button>
                 <button className={`admin-tab ${tab === 'homepage' ? 'active' : ''}`} onClick={() => setTab('homepage')}>
-                    <i className="bi bi-house-gear-fill" /> Homepage Showcase
+                    <i className="bi bi-house-gear-fill" />
+                    <span>Showcase</span>
                 </button>
                 <button className={`admin-tab ${tab === 'bulk' ? 'active' : ''}`} onClick={() => setTab('bulk')}>
-                    <i className="bi bi-check2-square" /> Bulk Category & Subcategory Editor
+                    <i className="bi bi-check2-square" />
+                    <span>Bulk Edit</span>
                 </button>
                 <button className={`admin-tab ${tab === 'orders' ? 'active' : ''}`} onClick={() => setTab('orders')}>
-                    <i className="bi bi-receipt" /> Orders
+                    <i className="bi bi-receipt" />
+                    <span>Orders</span>
+                    {(() => {
+                        const pendingCount = orders.filter(o => o.status === 'pending_verification' || o.status === 'pending').length;
+                        return pendingCount > 0 ? <span className="admin-tab__badge">{pendingCount}</span> : null;
+                    })()}
                 </button>
             </div>
 
@@ -2124,34 +2131,31 @@ export default function AdminPage() {
                         {/* ── PRODUCTS TAB ── */}
                         {tab === 'products' && (
                             <div className="admin-panel">
-                                <div className="admin-panel__header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-                                    <div>
+                                <div className="admin-panel__header admin-products-toolbar">
+                                    <div className="admin-panel__title-group">
                                         <h2 style={{ margin: 0 }}>Product Database</h2>
                                         <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: '#6B7280' }}>
                                             Showing {filteredAdminProducts.length} of {products.length} products
                                         </p>
                                     </div>
-                                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                                        <div style={{ position: 'relative' }}>
+                                    <div className="admin-products-controls">
+                                        <div className="admin-search-box">
                                             <input
                                                 type="text"
                                                 className="form-control form-control-sm"
                                                 placeholder="Search name, subcategory, SKU..."
                                                 value={adminSearch}
                                                 onChange={e => setAdminSearch(e.target.value)}
-                                                style={{ width: '260px', paddingLeft: '28px', fontSize: '0.85rem' }}
                                             />
-                                            <i className="bi bi-search" style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: '#9CA3AF', fontSize: '0.8rem' }} />
+                                            <i className="bi bi-search search-icon" />
                                             {adminSearch && (
-                                                <button onClick={() => setAdminSearch('')} style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', color: '#9CA3AF', cursor: 'pointer', padding: 0 }}>
+                                                <button onClick={() => setAdminSearch('')} className="search-clear-btn" type="button">
                                                     <i className="bi bi-x" />
                                                 </button>
                                             )}
-
-
                                         </div>
-                                        <button className="btn btn-primary btn-sm" onClick={() => openProductModal(null)}>
-                                            <i className="bi bi-plus" /> Add Product
+                                        <button className="btn btn-primary btn-sm btn-add-product" onClick={() => openProductModal(null)} type="button">
+                                            <i className="bi bi-plus-lg" /> <span>Add Product</span>
                                         </button>
                                     </div>
                                 </div>
@@ -2318,51 +2322,56 @@ export default function AdminPage() {
                                                         {p.is_featured ? (
                                                             <button
                                                                 type="button"
-                                                                className="btn btn-sm"
+                                                                className="btn btn-sm admin-icon-btn"
                                                                 onClick={() => handleToggleProductFeatured(p.id, false)}
+                                                                data-tooltip="Featured (Click to Unfeature)"
                                                                 title="Featured on Homepage - Click to Unfeature"
+                                                                aria-label="Unfeature Product"
                                                                 style={{
                                                                     backgroundColor: '#FEF3C7',
-                                                                    color: '#92400E',
+                                                                    color: '#D97706',
                                                                     border: '1px solid #FCD34D',
-                                                                    fontWeight: 700,
-                                                                    fontSize: '0.75rem',
-                                                                    padding: '4px 8px',
-                                                                    display: 'inline-flex',
-                                                                    alignItems: 'center',
-                                                                    gap: '4px',
                                                                     cursor: 'pointer'
                                                                 }}
                                                             >
-                                                                <i className="bi bi-star-fill text-warning" /> Featured
+                                                                <i className="bi bi-star-fill" />
                                                             </button>
                                                         ) : (
                                                             <button
                                                                 type="button"
-                                                                className="btn btn-sm btn-outline-secondary"
+                                                                className="btn btn-sm btn-outline-secondary admin-icon-btn"
                                                                 onClick={() => handleToggleProductFeatured(p.id, true)}
+                                                                data-tooltip="Feature on Homepage"
                                                                 title="Click to Feature on Homepage"
-                                                                style={{
-                                                                    fontSize: '0.75rem',
-                                                                    fontWeight: 600,
-                                                                    padding: '4px 8px',
-                                                                    display: 'inline-flex',
-                                                                    alignItems: 'center',
-                                                                    gap: '4px',
-                                                                    cursor: 'pointer'
-                                                                }}
+                                                                aria-label="Feature Product"
                                                             >
-                                                                <i className="bi bi-star" /> Feature
+                                                                <i className="bi bi-star" />
                                                             </button>
                                                         )}
                                                     </td>
                                                     <td>
-                                                        <button className="btn btn-sm btn-outline-primary" onClick={() => openProductModal(p)} style={{ marginRight: 8 }}>
-                                                            <i className="bi bi-pencil" /> Edit
-                                                        </button>
-                                                        <button className="btn btn-sm btn-outline-danger" onClick={() => handleDeleteProduct(p.id)}>
-                                                            <i className="bi bi-trash" /> Delete
-                                                        </button>
+                                                        <div className="admin-icon-actions">
+                                                            <button
+                                                                type="button"
+                                                                className="btn btn-sm btn-outline-primary admin-icon-btn"
+                                                                onClick={() => openProductModal(p)}
+                                                                data-tooltip="Edit Product"
+                                                                title="Edit Product"
+                                                                aria-label="Edit Product"
+                                                            >
+                                                                <i className="bi bi-pencil" />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="btn btn-sm btn-outline-danger admin-icon-btn"
+                                                                onClick={() => handleDeleteProduct(p.id)}
+                                                                data-tooltip="Delete Product"
+                                                                title="Delete Product"
+                                                                aria-label="Delete Product"
+                                                            >
+                                                                <i className="bi bi-trash" />
+                                                            </button>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             ))}
@@ -3757,29 +3766,20 @@ export default function AdminPage() {
                                     </div>
 
                                     {/* Search & Filter Bar */}
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', background: '#F9FAFB', padding: '14px', borderRadius: '10px', border: '1px solid #E5E7EB', marginBottom: '18px' }}>
+                                    <div className="admin-orders-toolbar">
                                         {/* Status Filter Pills */}
-                                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                        <div className="admin-orders-filter-pills">
                                             {[
                                                 { id: 'all', label: `All (${orders.length})` },
-                                                { id: 'pending', label: `⏳ Pending Payment (${pendingOrders.length})` },
-                                                { id: 'ready', label: `⚙️ Ready to Dispatch (${readyOrders.length})` },
+                                                { id: 'pending', label: `⏳ Pending (${pendingOrders.length})` },
+                                                { id: 'ready', label: `⚙️ Ready (${readyOrders.length})` },
                                                 { id: 'dispatched', label: `🚚 Dispatched (${dispatchedOrders.length})` }
                                             ].map(filter => (
                                                 <button
                                                     key={filter.id}
                                                     type="button"
                                                     onClick={() => setOrderFilter(filter.id)}
-                                                    style={{
-                                                        padding: '5px 12px',
-                                                        borderRadius: '999px',
-                                                        border: orderFilter === filter.id ? '2px solid #D97706' : '1px solid #D1D5DB',
-                                                        background: orderFilter === filter.id ? '#FEF3C7' : '#FFFFFF',
-                                                        color: orderFilter === filter.id ? '#92400E' : '#374151',
-                                                        fontWeight: orderFilter === filter.id ? 800 : 500,
-                                                        fontSize: '0.8125rem',
-                                                        cursor: 'pointer'
-                                                    }}
+                                                    className={`order-filter-pill ${orderFilter === filter.id ? 'active' : ''}`}
                                                 >
                                                     {filter.label}
                                                 </button>
@@ -3787,20 +3787,19 @@ export default function AdminPage() {
                                         </div>
 
                                         {/* Search Input */}
-                                        <div style={{ minWidth: '260px' }}>
+                                        <div className="admin-orders-search">
                                             <input
                                                 type="text"
                                                 className="form-control form-control-sm"
                                                 placeholder="Search Order #, phone, shop, UTR..."
                                                 value={orderSearchQuery}
                                                 onChange={(e) => setOrderSearchQuery(e.target.value)}
-                                                style={{ borderRadius: '6px' }}
                                             />
                                         </div>
                                     </div>
 
-                                    {/* Orders Table */}
-                                    <div className="table-responsive">
+                                    {/* Desktop Orders Table */}
+                                    <div className="table-responsive admin-orders-desktop-table">
                                         <table className="admin-table">
                                             <thead>
                                                 <tr>
@@ -3937,81 +3936,94 @@ export default function AdminPage() {
 
                                                                 {/* Actions */}
                                                                 <td>
-                                                                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                                                                    <div className="admin-icon-actions">
                                                                         <button
                                                                             type="button"
-                                                                            className="btn btn-sm btn-warning"
+                                                                            className="btn btn-sm btn-warning admin-icon-btn"
                                                                             onClick={() => openEditPortal(o)}
-                                                                            style={{ padding: '4px 8px', fontSize: '0.8125rem', fontWeight: 700, color: '#1E293B', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                                                                            title="Open Billing & Shipping Portal to edit customer address, courier, and prices (Tally style)"
+                                                                            data-tooltip="Edit Portal (Bill & Label)"
+                                                                            title="Edit Portal (Bill & Label)"
+                                                                            aria-label="Edit Portal"
                                                                         >
-                                                                            <i className="bi bi-pencil-square" /> Edit Portal
+                                                                            <i className="bi bi-pencil-square" />
                                                                         </button>
                                                                         <button
                                                                             type="button"
-                                                                            className="btn btn-sm"
-                                                                            style={{ background: '#25D366', color: '#FFFFFF', padding: '4px 8px', fontSize: '0.8125rem', borderRadius: '4px' }}
+                                                                            className="btn btn-sm admin-icon-btn admin-icon-btn--whatsapp"
                                                                             onClick={() => handleWhatsAppOrder(o)}
-                                                                            title="Send WhatsApp update to customer"
+                                                                            data-tooltip="WhatsApp Customer"
+                                                                            title="WhatsApp Customer"
+                                                                            aria-label="WhatsApp Customer"
                                                                         >
                                                                             <i className="bi bi-whatsapp" />
                                                                         </button>
                                                                         <button
                                                                             type="button"
-                                                                            className="btn btn-sm btn-outline-dark"
+                                                                            className="btn btn-sm btn-outline-dark admin-icon-btn"
                                                                             onClick={() => openPrintLabelModal(o)}
-                                                                            style={{ padding: '4px 8px', fontSize: '0.8125rem' }}
-                                                                            title="Print Courier Shipping Label (S.N.T TO & FROM)"
+                                                                            data-tooltip="Shipping Label"
+                                                                            title="Shipping Label"
+                                                                            aria-label="Shipping Label"
                                                                         >
-                                                                            <i className="bi bi-printer" /> Label
+                                                                            <i className="bi bi-printer" />
                                                                         </button>
                                                                         <button
                                                                             type="button"
-                                                                            className="btn btn-sm btn-outline-success"
+                                                                            className="btn btn-sm btn-outline-success admin-icon-btn"
                                                                             onClick={() => openBillModal(o)}
-                                                                            style={{ padding: '4px 8px', fontSize: '0.8125rem', fontWeight: 600 }}
-                                                                            title="Generate & Print Delivery Challan"
+                                                                            data-tooltip="Delivery Challan"
+                                                                            title="Delivery Challan"
+                                                                            aria-label="Delivery Challan"
                                                                         >
-                                                                            <i className="bi bi-file-earmark-text" /> Challan
+                                                                            <i className="bi bi-file-earmark-text" />
                                                                         </button>
                                                                         <button
                                                                             type="button"
-                                                                            className="btn btn-sm btn-outline-primary"
+                                                                            className="btn btn-sm btn-outline-primary admin-icon-btn"
                                                                             onClick={() => openTaxInvoiceModal(o)}
-                                                                            style={{ padding: '4px 8px', fontSize: '0.8125rem', fontWeight: 600 }}
-                                                                            title="Generate & Edit Tally-Style Tax Invoice"
+                                                                            data-tooltip="Tax Invoice"
+                                                                            title="Tax Invoice"
+                                                                            aria-label="Tax Invoice"
                                                                         >
-                                                                            <i className="bi bi-file-earmark-spreadsheet" /> Invoice
+                                                                            <i className="bi bi-file-earmark-spreadsheet" />
                                                                         </button>
                                                                         <button
                                                                             type="button"
-                                                                            className="btn btn-sm btn-primary"
+                                                                            className="btn btn-sm btn-primary admin-icon-btn"
                                                                             onClick={() => openOrderModal(o.id)}
-                                                                            style={{ padding: '4px 8px', fontSize: '0.8125rem' }}
+                                                                            data-tooltip="Manage Order"
+                                                                            title="Manage Order"
+                                                                            aria-label="Manage Order"
                                                                         >
-                                                                            <i className="bi bi-gear" /> Manage
+                                                                            <i className="bi bi-gear" />
                                                                         </button>
                                                                         {o.status !== 'cancelled' ? (
                                                                             <button
                                                                                 type="button"
-                                                                                className="btn btn-sm btn-outline-danger"
+                                                                                className="btn btn-sm btn-outline-danger admin-icon-btn"
                                                                                 onClick={() => handleCancelOrder(o)}
-                                                                                style={{ padding: '4px 8px', fontSize: '0.8125rem', fontWeight: 600 }}
+                                                                                data-tooltip="Reject / Cancel"
                                                                                 title="Reject / Cancel Order"
+                                                                                aria-label="Reject Order"
                                                                             >
-                                                                                <i className="bi bi-x-circle" /> Reject
+                                                                                <i className="bi bi-x-circle" />
                                                                             </button>
                                                                         ) : (
-                                                                            <span style={{ fontSize: '0.75rem', color: '#DC2626', fontWeight: 700, padding: '2px 6px', background: '#FEE2E2', borderRadius: '4px' }}>
-                                                                                Cancelled
+                                                                            <span
+                                                                                className="admin-icon-btn admin-icon-btn--cancelled"
+                                                                                data-tooltip="Cancelled"
+                                                                                title="Order Cancelled"
+                                                                            >
+                                                                                <i className="bi bi-slash-circle" />
                                                                             </span>
                                                                         )}
                                                                         <button
                                                                             type="button"
-                                                                            className="btn btn-sm btn-outline-danger"
+                                                                            className="btn btn-sm btn-outline-danger admin-icon-btn"
                                                                             onClick={() => handleDeleteOrder(o)}
-                                                                            style={{ padding: '4px 8px', fontSize: '0.8125rem' }}
+                                                                            data-tooltip="Delete Order"
                                                                             title="Permanently Delete Order"
+                                                                            aria-label="Delete Order"
                                                                         >
                                                                             <i className="bi bi-trash" />
                                                                         </button>
@@ -4023,6 +4035,209 @@ export default function AdminPage() {
                                                 )}
                                             </tbody>
                                         </table>
+                                    </div>
+
+                                    {/* Mobile Orders Cards View */}
+                                    <div className="admin-orders-mobile-cards">
+                                        {displayedOrders.length === 0 ? (
+                                            <div style={{ textAlign: 'center', padding: '36px 16px', background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E5E7EB', color: '#9CA3AF' }}>
+                                                <i className="bi bi-inbox" style={{ fontSize: '2.5rem', display: 'block', marginBottom: '8px' }} />
+                                                No orders found matching the filter.
+                                            </div>
+                                        ) : (
+                                            displayedOrders.map(o => {
+                                                const shipping = typeof o.shipping_address === 'string' ? JSON.parse(o.shipping_address) : (o.shipping_address || {});
+                                                const customerName = o.customer_shop_name || shipping.shopName || shipping.name || `${shipping.firstName || ''} ${shipping.lastName || ''}`.trim() || 'Guest Customer';
+                                                const customerPhone = o.customer_phone || shipping.phone || '';
+                                                const customerCity = o.customer_city || shipping.city || '';
+                                                const customerState = o.customer_state || shipping.state || '';
+                                                const customerPincode = o.customer_pincode || shipping.pincode || '';
+                                                const isPendingPayment = o.status === 'pending_verification' || o.status === 'pending';
+
+                                                return (
+                                                    <div key={`mobile-card-${o.id}`} className="admin-order-card">
+                                                        {/* Top Row: Order # & Status Badge */}
+                                                        <div className="admin-order-card__header">
+                                                            <div>
+                                                                <div className="admin-order-card__num">
+                                                                    #{o.order_number}
+                                                                </div>
+                                                                <div className="admin-order-card__date">
+                                                                    {new Date(o.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                                                </div>
+                                                            </div>
+                                                            <div style={{ textAlign: 'right' }}>
+                                                                <div className="admin-order-card__price">
+                                                                    ₹{o.total}
+                                                                </div>
+                                                                <span className={`admin-order-card__status status-${o.status || 'pending'}`}>
+                                                                    {isPendingPayment ? '⏳ Pending Approval' : (o.status === 'dispatched' ? '🚚 Dispatched' : (o.status === 'delivered' ? '✓ Delivered' : (o.status === 'cancelled' ? '✕ Cancelled' : '✓ Confirmed')))}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Customer Info Box */}
+                                                        <div className="admin-order-card__customer">
+                                                            <div className="admin-order-card__customer-name">
+                                                                <i className="bi bi-shop" style={{ color: '#D97706', marginRight: '6px' }} />
+                                                                <strong>{customerName}</strong>
+                                                            </div>
+                                                            {(customerCity || customerState || customerPincode) && (
+                                                                <div className="admin-order-card__customer-loc">
+                                                                    <i className="bi bi-geo-alt" style={{ marginRight: '4px', color: '#6B7280' }} />
+                                                                    {[customerCity, customerState, customerPincode].filter(Boolean).join(', ')}
+                                                                </div>
+                                                            )}
+                                                            {customerPhone && (
+                                                                <div className="admin-order-card__customer-phone">
+                                                                    <a href={`tel:+91${customerPhone}`} className="admin-card-phone-link">
+                                                                        <i className="bi bi-telephone-fill" /> +91 {customerPhone}
+                                                                    </a>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="btn btn-xs"
+                                                                        style={{ background: '#25D366', color: '#FFFFFF', padding: '3px 8px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                                                        onClick={() => handleWhatsAppOrder(o)}
+                                                                        title="WhatsApp Customer"
+                                                                    >
+                                                                        <i className="bi bi-whatsapp" /> WhatsApp
+                                                                    </button>
+                                                                </div>
+                                                            )}
+                                                        </div>
+
+                                                        {/* Payment & UTR Verification Row */}
+                                                        <div className="admin-order-card__meta-row">
+                                                            <div className="meta-col">
+                                                                <span className="meta-lbl">Payment Mode</span>
+                                                                <span className="meta-val">UPI</span>
+                                                                {o.utr_number && (
+                                                                    <div style={{ fontSize: '0.75rem', marginTop: '2px' }}>
+                                                                        UTR: <code style={{ fontWeight: 800 }}>{o.utr_number}</code>
+                                                                    </div>
+                                                                )}
+                                                                {isPendingPayment && (
+                                                                    <button
+                                                                        type="button"
+                                                                        className="btn btn-sm btn-success"
+                                                                        style={{ marginTop: '6px', padding: '4px 10px', fontSize: '0.78rem', fontWeight: 800, borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                                                        onClick={() => handleApprovePayment(o.id)}
+                                                                    >
+                                                                        <i className="bi bi-check-lg" /> Approve Payment
+                                                                    </button>
+                                                                )}
+                                                            </div>
+
+                                                            <div className="meta-col">
+                                                                <span className="meta-lbl">Shipping / Courier</span>
+                                                                {o.tracking_number ? (
+                                                                    <div>
+                                                                        <span className="courier-badge">{o.courier_name || 'Courier'}</span>
+                                                                        <div style={{ fontFamily: 'monospace', fontSize: '0.82rem', fontWeight: 800, marginTop: '3px' }}>
+                                                                            {o.tracking_number}
+                                                                        </div>
+                                                                        {o.status === 'dispatched' && (
+                                                                            <button
+                                                                                type="button"
+                                                                                className="btn btn-link btn-sm"
+                                                                                style={{ padding: 0, fontSize: '0.78rem', color: '#059669', fontWeight: 800, textDecoration: 'none', marginTop: '2px', display: 'block' }}
+                                                                                onClick={() => handleMarkDelivered(o.id)}
+                                                                            >
+                                                                                ✓ Mark Delivered
+                                                                            </button>
+                                                                        )}
+                                                                    </div>
+                                                                ) : (
+                                                                    <button
+                                                                        type="button"
+                                                                        className="btn btn-sm btn-outline-warning"
+                                                                        style={{ marginTop: '4px', padding: '4px 10px', fontSize: '0.78rem', fontWeight: 800, borderRadius: '6px' }}
+                                                                        onClick={() => openDispatchModal(o)}
+                                                                    >
+                                                                        <i className="bi bi-truck" /> Dispatch
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Action Buttons Grid */}
+                                                        <div className="admin-order-card__actions">
+                                                            {/* Primary Row */}
+                                                            <div className="actions-primary-grid">
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-sm btn-warning action-btn-portal"
+                                                                    onClick={() => openEditPortal(o)}
+                                                                    title="Edit Customer Details & Prices (Tally Portal)"
+                                                                >
+                                                                    <i className="bi bi-pencil-square" /> Edit Portal
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-sm btn-primary action-btn-manage"
+                                                                    onClick={() => openOrderModal(o.id)}
+                                                                >
+                                                                    <i className="bi bi-gear" /> Manage
+                                                                </button>
+                                                            </div>
+
+                                                            {/* Document Row */}
+                                                            <div className="actions-docs-grid">
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-sm btn-outline-success"
+                                                                    onClick={() => openBillModal(o)}
+                                                                    title="Delivery Challan"
+                                                                >
+                                                                    <i className="bi bi-file-earmark-text" /> Challan
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-sm btn-outline-dark"
+                                                                    onClick={() => openPrintLabelModal(o)}
+                                                                    title="Shipping Label"
+                                                                >
+                                                                    <i className="bi bi-printer" /> Label
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-sm btn-outline-primary"
+                                                                    onClick={() => openTaxInvoiceModal(o)}
+                                                                    title="Tax Invoice (Tally)"
+                                                                >
+                                                                    <i className="bi bi-file-earmark-spreadsheet" /> Invoice
+                                                                </button>
+                                                            </div>
+
+                                                            {/* Danger Row */}
+                                                            <div className="actions-danger-row">
+                                                                {o.status !== 'cancelled' ? (
+                                                                    <button
+                                                                        type="button"
+                                                                        className="btn btn-sm btn-outline-danger"
+                                                                        style={{ fontSize: '0.75rem', padding: '3px 8px', fontWeight: 700 }}
+                                                                        onClick={() => handleCancelOrder(o)}
+                                                                    >
+                                                                        <i className="bi bi-x-circle" /> Reject Order
+                                                                    </button>
+                                                                ) : (
+                                                                    <span style={{ fontSize: '0.75rem', color: '#DC2626', fontWeight: 800 }}>Cancelled</span>
+                                                                )}
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-sm btn-outline-danger"
+                                                                    style={{ fontSize: '0.75rem', padding: '3px 8px' }}
+                                                                    onClick={() => handleDeleteOrder(o)}
+                                                                    title="Permanently Delete"
+                                                                >
+                                                                    <i className="bi bi-trash" /> Delete
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })
+                                        )}
                                     </div>
                                 </div>
                             );
@@ -4492,9 +4707,9 @@ export default function AdminPage() {
                             <h3>Manage Order: {selectedOrder.order_number}</h3>
                             <button className="close-btn" onClick={() => setShowOrderModal(false)}><i className="bi bi-x-lg" /></button>
                         </div>
-                        <div className="admin-modal__body" style={{ display: 'flex', gap: '30px', alignItems: 'flex-start' }}>
+                        <div className="admin-modal__body order-manage-body">
                             {/* Left: General info */}
-                            <div style={{ flex: 1.5 }}>
+                            <div className="order-manage-left">
                                 <div style={{ marginBottom: 20, backgroundColor: '#f8fafc', padding: 15, borderRadius: 8, fontSize: '0.9rem' }}>
                                     <h5 style={{ marginTop: 0, marginBottom: 15, borderBottom: '1px solid #ddd', paddingBottom: 5 }}>Order Overview</h5>
 
@@ -4705,7 +4920,7 @@ export default function AdminPage() {
                             </div>
 
                             {/* Right: Add new milestone */}
-                            <div style={{ flex: 1, backgroundColor: '#f9fafb', padding: '20px', borderRadius: '12px', border: '1px solid #eee' }}>
+                            <div className="order-manage-right">
                                 <h5><i className="bi bi-plus-circle" /> Broadcast New Update</h5>
                                 <p style={{ fontSize: '0.85rem', color: '#666', marginBottom: 20 }}>
                                     This broadcasts LIVE via WebSockets to the user's tracking page!
@@ -4884,9 +5099,10 @@ export default function AdminPage() {
                         </div>
 
                         {/* Scrollable Modal Body */}
-                        <div className="admin-modal__body" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '16px 20px', background: '#F8FAFC' }}>
-                            {/* Printable Label Box */}
-                            <div className="shipping-label-printable" id="printable-shipping-label" style={{
+                        <div className="admin-modal__body preview-modal-body" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '16px 20px', background: '#F8FAFC' }}>
+                            <div className="preview-document-scroll">
+                                {/* Printable Label Box */}
+                                <div className="shipping-label-printable" id="printable-shipping-label" style={{
                                 background: '#FFFFFF',
                                 border: '2px solid #111827',
                                 borderRadius: '8px',
@@ -4967,6 +5183,7 @@ export default function AdminPage() {
                                 </div>
                             </div>
                         </div>
+                    </div>
 
                         {/* Pinned Action Footer */}
                         <div className="no-print" style={{ flexShrink: 0, padding: '12px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
@@ -5074,9 +5291,10 @@ export default function AdminPage() {
                         </div>
 
                         {/* Scrollable Modal Body */}
-                        <div className="admin-modal__body" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '20px', background: '#F8FAFC' }}>
-                            {/* Printable Bill Box */}
-                            <div className="bill-printable" id="printable-tax-invoice" style={{
+                        <div className="admin-modal__body preview-modal-body" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '20px', background: '#F8FAFC' }}>
+                            <div className="preview-document-scroll">
+                                {/* Printable Bill Box */}
+                                <div className="bill-printable" id="printable-tax-invoice" style={{
                                 background: '#FFFFFF',
                                 border: '2px solid #111827',
                                 borderRadius: '6px',
@@ -5285,6 +5503,7 @@ export default function AdminPage() {
                                 })()}
                             </div>
                         </div>
+                    </div>
 
                         {/* Pinned Action Footer */}
                         <div className="no-print" style={{ flexShrink: 0, padding: '12px 20px', background: '#FFFFFF', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
@@ -5383,7 +5602,7 @@ export default function AdminPage() {
                                 <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#1E40AF', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                     <i className="bi bi-geo-alt-fill" /> 1. Customer & Delivery Address
                                 </div>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+                                <div className="portal-form-grid portal-form-grid-3">
                                     <div>
                                         <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px', display: 'block' }}>Shop / Customer Name *</label>
                                         <input
@@ -5427,7 +5646,7 @@ export default function AdminPage() {
                                         placeholder="Building name, shop number, road, landmark"
                                     />
                                 </div>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.2fr 1fr', gap: '12px' }}>
+                                <div className="portal-form-grid portal-form-grid-3">
                                     <div>
                                         <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px', display: 'block' }}>City *</label>
                                         <input
@@ -5469,7 +5688,7 @@ export default function AdminPage() {
                                 <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#D97706', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                     <i className="bi bi-truck" /> 2. Courier & Dispatch Details
                                 </div>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                                <div className="portal-form-grid portal-form-grid-2">
                                     <div>
                                         <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px', display: 'block' }}>Courier Partner Name</label>
                                         <input
@@ -5517,7 +5736,7 @@ export default function AdminPage() {
 
                                     return (
                                         <>
-                                            <div className="table-responsive" style={{ marginBottom: '12px' }}>
+                                            <div className="table-responsive portal-table-wrap" style={{ marginBottom: '12px' }}>
                                                 <table className="table table-bordered table-sm align-middle mb-0" style={{ fontSize: '0.85rem' }}>
                                                     <thead style={{ background: '#F1F5F9' }}>
                                                         <tr>
@@ -5600,7 +5819,7 @@ export default function AdminPage() {
                                             </div>
 
                                             {/* 4. Shipping & Totals Bar */}
-                                            <div style={{ background: '#F8FAFC', borderRadius: '8px', padding: '14px', border: '1px solid #E2E8F0', display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '16px', alignItems: 'center' }}>
+                                            <div className="portal-totals-bar portal-form-grid-totals">
                                                 <div>
                                                     <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#4B5563', marginBottom: '4px' }}>Shipping Charges (Delivery Fee):</div>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -5885,7 +6104,8 @@ export default function AdminPage() {
                         </div>
 
                         {/* Modal Body: Scrollable Document Area */}
-                        <div className="admin-modal__body" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '20px', background: '#F1F5F9' }}>
+                        <div className="admin-modal__body preview-modal-body" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '20px', background: '#F1F5F9' }}>
+                            <div className="preview-document-scroll">
                             {(() => {
                                 const calc = calculateTaxInvoiceTotals(taxInvoiceData);
                                 const cellBorder = '1px solid #000000';
@@ -6378,6 +6598,7 @@ export default function AdminPage() {
                                     </div>
                                 );
                             })()}
+                            </div>
                         </div>
 
                         {/* Modal Action Footer */}

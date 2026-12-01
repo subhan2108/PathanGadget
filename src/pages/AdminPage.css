@@ -1,14 +1,14 @@
 /* AdminPage.css */
 
 :root {
-    --primary-color: var(--cta);
-    --border-color: var(--border);
-    --bg-hover: var(--primary-bg);
+    --primary-color: var(--cta, #B88424);
+    --border-color: var(--border, #E2E8F0);
+    --bg-hover: var(--primary-bg, #F8FAFC);
 }
 
 .admin-container {
-    max-width: 1200px;
-    margin: 40px auto;
+    max-width: 1280px;
+    margin: 30px auto;
     padding: 0 20px;
     min-height: 70vh;
 }
@@ -17,59 +17,103 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 30px;
+    margin-bottom: 24px;
+    gap: 16px;
+    flex-wrap: wrap;
 }
 
 .admin-header h1 {
-    font-size: 2rem;
-    font-weight: 700;
-    margin-bottom: 5px;
+    font-size: 1.85rem;
+    font-weight: 800;
+    margin-bottom: 4px;
     display: flex;
     align-items: center;
     gap: 10px;
+    color: #0F172A;
+    letter-spacing: -0.5px;
 }
 
 .admin-header p {
-    color: var(--text-muted);
+    color: #64748B;
+    margin: 0;
+    font-size: 0.92rem;
+}
+
+.admin-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.admin-btn-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    transition: all 0.2s ease;
 }
 
 .admin-tabs {
     display: flex;
-    gap: 15px;
-    margin-bottom: 30px;
+    gap: 8px;
+    margin-bottom: 24px;
     border-bottom: 2px solid var(--border-color);
-    padding-bottom: 10px;
+    padding-bottom: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+
+.admin-tabs::-webkit-scrollbar {
+    display: none;
 }
 
 .admin-tab {
-    background: none;
-    border: none;
-    padding: 10px 20px;
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: var(--text-muted);
+    background: #F1F5F9;
+    border: 1px solid transparent;
+    padding: 8px 18px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #475569;
     cursor: pointer;
-    border-radius: 8px;
+    border-radius: 999px;
     transition: all 0.2s ease;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 8px;
+    white-space: nowrap;
+    user-select: none;
 }
 
 .admin-tab:hover {
-    background: var(--bg-hover);
-    color: var(--text-color);
+    background: #E2E8F0;
+    color: #0F172A;
 }
 
 .admin-tab.active {
     background: var(--primary-color);
-    color: #fff;
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(184, 132, 36, 0.25);
+}
+
+.admin-tab__badge {
+    background: #EF4444;
+    color: #FFFFFF;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    line-height: 1;
 }
 
 .admin-panel {
     background: #fff;
     border-radius: 16px;
-    box-shadow: var(--shadow-sm);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
     padding: 24px;
     border: 1px solid var(--border-color);
 }
@@ -79,12 +123,15 @@
     justify-content: space-between;
     align-items: center;
     margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 12px;
 }
 
 .admin-panel__header h2 {
-    font-size: 1.5rem;
-    font-weight: 600;
+    font-size: 1.45rem;
+    font-weight: 700;
     margin: 0;
+    color: #0F172A;
 }
 
 .admin-table {
@@ -795,3 +842,751 @@
 .featured-picker-item:hover {
     background: #EFF6FF;
 }
+
+/* ==========================================================================
+   Product Toolbar & Search Controls
+   ========================================================================== */
+.admin-products-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.admin-products-controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.admin-search-box {
+    position: relative;
+    width: 280px;
+}
+
+.admin-search-box input {
+    padding-left: 32px;
+    padding-right: 28px;
+    font-size: 0.88rem;
+    border-radius: 8px;
+}
+
+.admin-search-box .search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #9CA3AF;
+    font-size: 0.85rem;
+    pointer-events: none;
+}
+
+.admin-search-box .search-clear-btn {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: none;
+    color: #9CA3AF;
+    cursor: pointer;
+    padding: 0;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.btn-add-product {
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 8px;
+}
+
+/* ==========================================================================
+   Orders Toolbar & Filters
+   ========================================================================== */
+.admin-orders-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    background: #F8FAFC;
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px solid #E2E8F0;
+    margin-bottom: 18px;
+}
+
+.admin-orders-filter-pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.order-filter-pill {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #475569;
+    font-weight: 600;
+    font-size: 0.8125rem;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+
+.order-filter-pill:hover {
+    background: #F1F5F9;
+    color: #0F172A;
+}
+
+.order-filter-pill.active {
+    border: 2px solid #D97706;
+    background: #FEF3C7;
+    color: #92400E;
+    font-weight: 800;
+    box-shadow: 0 1px 3px rgba(217, 119, 6, 0.15);
+}
+
+.admin-orders-search {
+    min-width: 260px;
+}
+
+/* ==========================================================================
+   Orders Table (Desktop) vs Cards View (Mobile)
+   ========================================================================== */
+.admin-orders-desktop-table {
+    display: block;
+}
+
+/* Icon-only Order Action Buttons with Hover Tooltips */
+.admin-icon-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: nowrap;
+}
+
+.admin-icon-btn {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px !important;
+    font-size: 0.92rem !important;
+    flex-shrink: 0;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-icon-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+}
+
+.admin-icon-btn--whatsapp {
+    background: #25D366 !important;
+    border-color: #25D366 !important;
+    color: #FFFFFF !important;
+}
+
+.admin-icon-btn--cancelled {
+    background: #FEE2E2;
+    color: #DC2626;
+    border: 1px solid #FECACA;
+    cursor: default;
+}
+
+.admin-icon-btn[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + 7px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    background: #0F172A;
+    color: #FFFFFF;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.2;
+    padding: 5px 9px;
+    border-radius: 6px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.25);
+    z-index: 1000;
+}
+
+.admin-icon-btn[data-tooltip]::before {
+    content: '';
+    position: absolute;
+    bottom: calc(100% + 2px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    border: 5px solid transparent;
+    border-top-color: #0F172A;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+    z-index: 1000;
+}
+
+.admin-icon-btn[data-tooltip]:hover::after,
+.admin-icon-btn[data-tooltip]:focus-visible::after,
+.admin-icon-btn[data-tooltip]:hover::before,
+.admin-icon-btn[data-tooltip]:focus-visible::before {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+}
+
+.admin-orders-mobile-cards {
+    display: none;
+}
+
+.admin-order-card {
+    background: #FFFFFF;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: all 0.2s ease;
+}
+
+.admin-order-card:hover {
+    border-color: #CBD5E1;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.admin-order-card__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #F1F5F9;
+}
+
+.admin-order-card__num {
+    font-family: monospace;
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: #0F172A;
+}
+
+.admin-order-card__date {
+    font-size: 0.75rem;
+    color: #94A3B8;
+    margin-top: 2px;
+}
+
+.admin-order-card__price {
+    font-size: 1.15rem;
+    font-weight: 900;
+    color: #B45309;
+}
+
+.admin-order-card__status {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    margin-top: 3px;
+}
+
+.status-pending,
+.status-pending_verification {
+    background: #FEF3C7;
+    color: #92400E;
+}
+
+.status-confirmed,
+.status-processing {
+    background: #E0F2FE;
+    color: #0369A1;
+}
+
+.status-dispatched {
+    background: #EDE9FE;
+    color: #6D28D9;
+}
+
+.status-delivered {
+    background: #DCFCE7;
+    color: #15803D;
+}
+
+.status-cancelled {
+    background: #FEE2E2;
+    color: #DC2626;
+}
+
+.admin-order-card__customer {
+    padding: 8px 0;
+    border-bottom: 1px dashed #E2E8F0;
+}
+
+.admin-order-card__customer-name {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #1E293B;
+}
+
+.admin-order-card__customer-loc {
+    font-size: 0.8rem;
+    color: #64748B;
+    margin-top: 2px;
+}
+
+.admin-order-card__customer-phone {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 6px;
+}
+
+.admin-card-phone-link {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #1E40AF;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.admin-order-card__meta-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid #F1F5F9;
+}
+
+.meta-lbl {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #94A3B8;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: block;
+    margin-bottom: 2px;
+}
+
+.meta-val {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #1E293B;
+}
+
+.courier-badge {
+    background: #FFFBEB;
+    border: 1px solid #FCD34D;
+    color: #78350F;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.admin-order-card__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 4px;
+}
+
+.actions-primary-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 8px;
+}
+
+.action-btn-portal {
+    font-weight: 800;
+    padding: 7px 10px;
+    font-size: 0.825rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.action-btn-manage {
+    font-weight: 700;
+    padding: 7px 10px;
+    font-size: 0.825rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.actions-docs-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+}
+
+.actions-docs-grid button {
+    font-weight: 700;
+    font-size: 0.78rem;
+    padding: 6px 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+.actions-danger-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 6px;
+    border-top: 1px dashed #E2E8F0;
+}
+
+/* ==========================================================================
+   Responsive Modal Forms & Grids
+   ========================================================================== */
+.portal-form-grid {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.portal-form-grid-3 {
+    grid-template-columns: 1fr 1fr 1fr;
+}
+
+.portal-form-grid-2 {
+    grid-template-columns: 1fr 1fr;
+}
+
+.portal-totals-bar {
+    background: #F8FAFC;
+    border-radius: 8px;
+    padding: 14px;
+    border: 1px solid #E2E8F0;
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 16px;
+    align-items: center;
+}
+
+.order-manage-body {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+}
+
+.order-manage-left {
+    flex: 1.5;
+}
+
+.order-manage-right {
+    flex: 1;
+    background-color: #f9fafb;
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid #eee;
+}
+
+.preview-document-scroll {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 6px 0;
+    display: flex;
+    justify-content: center;
+}
+
+.shipping-label-printable,
+.bill-printable,
+.tally-invoice-printable {
+    box-sizing: border-box;
+}
+
+/* ==========================================================================
+   Responsive Media Queries (Mobile & Tablet)
+   ========================================================================== */
+@media (max-width: 992px) {
+    .collections-grid {
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+    .admin-container {
+        margin: 12px auto;
+        padding: 0 10px;
+    }
+
+    .admin-header {
+        margin-bottom: 16px;
+        gap: 10px;
+    }
+
+    .admin-header h1 {
+        font-size: 1.45rem;
+    }
+
+    .admin-header p {
+        font-size: 0.82rem;
+    }
+
+    .admin-header__actions {
+        width: 100%;
+    }
+
+    .admin-header__actions .admin-btn-action {
+        flex: 1;
+        justify-content: center;
+        padding: 8px 10px;
+        font-size: 0.82rem;
+    }
+
+    .admin-tabs {
+        margin-bottom: 16px;
+        gap: 6px;
+        padding-bottom: 6px;
+    }
+
+    .admin-tab {
+        padding: 7px 14px;
+        font-size: 0.85rem;
+    }
+
+    .admin-panel {
+        padding: 16px 12px;
+        border-radius: 12px;
+    }
+
+    .admin-panel__header {
+        margin-bottom: 14px;
+    }
+
+    .admin-panel__header h2 {
+        font-size: 1.25rem;
+    }
+
+    .admin-products-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .admin-products-controls {
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .admin-search-box {
+        width: 100%;
+    }
+
+    .btn-add-product {
+        width: 100%;
+        justify-content: center;
+        padding: 9px;
+    }
+
+    .admin-orders-toolbar {
+        padding: 12px 10px;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .admin-orders-filter-pills {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 6px;
+        scrollbar-width: none;
+        flex-wrap: nowrap;
+    }
+
+    .admin-orders-filter-pills::-webkit-scrollbar {
+        display: none;
+    }
+
+    .order-filter-pill {
+        flex-shrink: 0;
+        padding: 5px 12px;
+        font-size: 0.78rem;
+    }
+
+    .admin-orders-search {
+        width: 100%;
+        min-width: 0;
+    }
+
+    /* Switch Orders from desktop table to mobile cards */
+    .admin-orders-desktop-table {
+        display: none !important;
+    }
+
+    .admin-orders-mobile-cards {
+        display: flex !important;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    /* Modal Responsive Overhaul */
+    .admin-modal-overlay {
+        padding: 6px !important;
+        align-items: flex-start !important;
+    }
+
+    .admin-modal {
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: 96vh !important;
+        border-radius: 14px !important;
+        margin: 6px auto !important;
+    }
+
+    .admin-modal__head {
+        padding: 12px 14px !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+    }
+
+    .admin-modal__head h3 {
+        font-size: 1.05rem !important;
+    }
+
+    .admin-modal__body {
+        padding: 14px 12px !important;
+    }
+
+    .admin-modal__foot {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 10px !important;
+        padding: 10px 12px !important;
+    }
+
+    .admin-modal__foot > div {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+        width: 100% !important;
+    }
+
+    .admin-modal__foot button {
+        flex: 1 1 calc(50% - 4px) !important;
+        justify-content: center !important;
+        padding: 8px 6px !important;
+        font-size: 0.8rem !important;
+    }
+
+    /* Order Manage Modal Stacking */
+    .order-manage-body {
+        flex-direction: column !important;
+        gap: 16px !important;
+    }
+
+    .order-manage-left,
+    .order-manage-right {
+        width: 100% !important;
+        flex: none !important;
+    }
+
+    /* Portal Grid Stacking */
+    .portal-form-grid-3,
+    .portal-form-grid-2 {
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+    }
+
+    .portal-totals-bar {
+        grid-template-columns: 1fr !important;
+        gap: 14px !important;
+    }
+
+    .portal-totals-bar > div:last-child {
+        border-left: none !important;
+        border-top: 1px dashed #CBD5E1 !important;
+        padding-left: 0 !important;
+        padding-top: 12px !important;
+    }
+
+    .portal-table-wrap table {
+        min-width: 520px !important;
+    }
+
+    /* Form Rows in modals */
+    .form-row {
+        flex-direction: column !important;
+        gap: 10px !important;
+    }
+
+    /* Collections responsive */
+    .collections-stats-bar {
+        padding: 12px;
+        gap: 10px;
+    }
+
+    .collections-stat-item {
+        border-right: none;
+        flex: 1 1 45%;
+        padding-right: 0;
+    }
+
+    .collections-jump-bar {
+        padding: 12px;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .collections-jump-bar select {
+        width: 100% !important;
+    }
+
+    /* Homepage Showcase */
+    .homepage-slide-card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .homepage-subtabs {
+        padding-bottom: 8px;
+        margin-bottom: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .admin-header h1 {
+        font-size: 1.25rem;
+    }
+
+    .actions-primary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .actions-docs-grid {
+        grid-template-columns: 1fr 1fr 1fr;
+    }
+
+    .admin-modal__foot button {
+        flex: 1 1 100% !important;
+    }
+}
+
