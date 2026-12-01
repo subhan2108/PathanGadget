@@ -630,6 +630,14 @@ export default function AdminPage() {
         setCategoryOrder(next)
     }
 
+    const handleMoveCategoryToBottom = (index) => {
+        if (index === categoryOrder.length - 1) return
+        const next = [...categoryOrder]
+        const [item] = next.splice(index, 1)
+        next.push(item)
+        setCategoryOrder(next)
+    }
+
     const handleResetCategoryOrder = () => {
         if (!window.confirm('Reset categories back to alphabetical order?')) return
         const alpha = [...categoryOrder].sort((a, b) => a.localeCompare(b))
@@ -3191,6 +3199,16 @@ export default function AdminPage() {
                                                                 </button>
                                                                 <button
                                                                     type="button"
+                                                                    className="btn btn-sm btn-outline-secondary text-dark"
+                                                                    onClick={() => handleMoveCategoryToBottom(idx)}
+                                                                    disabled={idx === allUniqueCategories.length - 1}
+                                                                    title="Move this category to the Bottom"
+                                                                    style={{ fontWeight: 700, fontSize: '0.78rem', padding: '4px 10px' }}
+                                                                >
+                                                                    <i className="bi bi-arrow-down-circle-fill" /> Bottom
+                                                                </button>
+                                                                <button
+                                                                    type="button"
                                                                     className="btn btn-sm btn-outline-secondary"
                                                                     onClick={() => handleMoveCategory(idx, 'up')}
                                                                     disabled={idx === 0}
@@ -3694,12 +3712,15 @@ export default function AdminPage() {
                             const pendingOrders = orders.filter(o => o.status === 'pending_verification' || o.status === 'pending');
                             const readyOrders = orders.filter(o => o.status === 'processing' || o.status === 'confirmed');
                             const dispatchedOrders = orders.filter(o => o.status === 'dispatched');
+                            const deliveredOrders = orders.filter(o => o.status === 'delivered');
+                            const cancelledOrders = orders.filter(o => o.status === 'cancelled');
 
                             const displayedOrders = orders.filter(o => {
                                 if (orderFilter === 'pending' && o.status !== 'pending_verification' && o.status !== 'pending') return false;
                                 if (orderFilter === 'ready' && o.status !== 'processing' && o.status !== 'confirmed') return false;
                                 if (orderFilter === 'dispatched' && o.status !== 'dispatched') return false;
                                 if (orderFilter === 'delivered' && o.status !== 'delivered') return false;
+                                if (orderFilter === 'cancelled' && o.status !== 'cancelled') return false;
 
                                 if (orderSearchQuery.trim()) {
                                     const q = orderSearchQuery.toLowerCase().trim();
@@ -3773,7 +3794,9 @@ export default function AdminPage() {
                                                 { id: 'all', label: `All (${orders.length})` },
                                                 { id: 'pending', label: `⏳ Pending (${pendingOrders.length})` },
                                                 { id: 'ready', label: `⚙️ Ready (${readyOrders.length})` },
-                                                { id: 'dispatched', label: `🚚 Dispatched (${dispatchedOrders.length})` }
+                                                { id: 'dispatched', label: `🚚 Dispatched (${dispatchedOrders.length})` },
+                                                { id: 'delivered', label: `✅ Delivered (${deliveredOrders.length})` },
+                                                { id: 'cancelled', label: `❌ Cancelled (${cancelledOrders.length})` }
                                             ].map(filter => (
                                                 <button
                                                     key={filter.id}
